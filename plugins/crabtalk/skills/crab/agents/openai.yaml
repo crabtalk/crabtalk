@@ -1,4 +1,0 @@
-interface:
-  display_name: "CrabTalk"
-  short_description: "MCP Apps your agents share"
-  default_prompt: "Use $crab to show me my MCP Apps on CrabTalk."

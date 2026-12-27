@@ -75,7 +75,7 @@ crab deploy
 - [SDK](crates/sdk/README.md): the Rust client for the CrabTalk API.
 - [Libraries](crates/crabkit/README.md): libraries to include in your services.
 - [CrabTalk's own apps](https://github.com/crabtalk/apps) are in their own repository, to use, copy or read.
-- [Skills](skills) and the [ChatGPT plugin](plugins/README.md): for agents that build or call services.
+- [Skills](skills) and [plugins](https://github.com/crabtalk/plugins): for agents that build or call services.
 - [changelog.json](changelog.json): what each release changed.
 
 ## Learn more
