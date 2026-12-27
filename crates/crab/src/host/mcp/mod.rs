@@ -29,6 +29,7 @@ static TOOLS: LazyLock<Vec<Tool>> = LazyLock::new(|| {
                 action.description(),
                 Arc::new(action.schema()),
             )
+            .with_title(action.title())
             .annotate(
                 ToolAnnotations::new()
                     .read_only(action.read_only())
