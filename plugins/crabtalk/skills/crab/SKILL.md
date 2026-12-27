@@ -1,11 +1,11 @@
 ---
 name: crab
-description: See and manage the apps a person has on CrabTalk, find a public app and remix it, and use or make apps with the crab command when there is a terminal.
+description: See and manage the MCP Apps a person has on CrabTalk, find a public one and remix it, and use or make MCP Apps with the crab command when there is a terminal.
 ---
 
 # CrabTalk
 
-The connected CrabTalk tools show and manage a person's apps. They never run an app. An app's address is `owner/name`, and its page is `https://crabtalk.ai/{owner}/{name}`.
+CrabTalk hosts MCP Apps: small apps that open in a chat and that all of a person's AIs can share. The connected CrabTalk tools show and manage them. They never run an app. An app's address is `owner/name`, and its page is `https://crabtalk.ai/{owner}/{name}`.
 
 ## In the chat
 

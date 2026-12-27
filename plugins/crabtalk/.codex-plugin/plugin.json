@@ -1,7 +1,7 @@
 {
   "name": "crabtalk",
   "version": "0.2.0",
-  "description": "See and manage the apps you've made, right in the chat.",
+  "description": "Make MCP Apps your agents share.",
   "author": {
     "name": "CrabTalk",
     "url": "https://crabtalk.ai"
@@ -17,8 +17,8 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "CrabTalk",
-    "shortDescription": "Manage the apps you've made",
-    "longDescription": "See and manage the apps you've made, right in the chat. Check how each one is doing, see who can use it and which AIs can use your account, and remix an app to make it your own.",
+    "shortDescription": "MCP Apps your agents share",
+    "longDescription": "Make MCP Apps your agents share. An MCP App is a small app that opens right in the chat, like a trip planner or a habit tracker. Make one with your AI, and CrabTalk puts it online for your other AIs and your friends.\n\nFrom this chat, see how each app is doing and who's using it, or start with someone else's and make it yours.",
     "developerName": "CrabTalk",
     "category": "Developer Tools",
     "capabilities": [],
@@ -26,9 +26,9 @@
     "logo": "./assets/logo.png",
     "composerIcon": "./assets/logo.png",
     "defaultPrompt": [
-      "Show me my apps.",
-      "How is my app doing this month?",
-      "Which AIs can use my account?"
+      "Show me my MCP Apps on CrabTalk.",
+      "Who used my MCP Apps this month?",
+      "Find an MCP App I can make my own."
     ],
     "supportURL": "https://github.com/crabtalk/crabtalk/issues",
     "privacyPolicyURL": "https://crabtalk.ai/privacy",
@@ -41,7 +41,7 @@
           "positive": [
             {
               "description": "Show the account's apps. Requires a signed-in CrabTalk account that has apps.",
-              "prompt": "Show me my CrabTalk apps.",
+              "prompt": "Show me my MCP Apps on CrabTalk.",
               "tools_triggered": "show_apps",
               "expected_behavior": "The apps page opens in the chat with the signed-in account's apps, any deploy waiting for approval, and apps other people shared. Nothing changes."
             },
