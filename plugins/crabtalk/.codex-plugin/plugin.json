@@ -87,7 +87,7 @@
         }
       },
       "publication": {
-        "release_notes": "Rebuilt around managing your apps. The tool names are now a fixed set that belongs to CrabTalk, so the listed names always match the tools available to the connected account: show_apps, show_app, show_connections, services, inspect, status, search and remix."
+        "release_notes": "Rebuilt around managing your apps. The tool names are now a fixed set that belongs to CrabTalk, so the listed names always match the tools available to the connected account: show_apps, show_app, show_connections, services, inspect, status, search, remix and send_feedback."
       }
     }
   }

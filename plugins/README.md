@@ -1,6 +1,6 @@
 # CrabTalk for ChatGPT
 
-The plugin shows and manages a person's MCP Apps on CrabTalk, in the chat. It connects to `https://mcp.crabtalk.ai/manage`, a fixed set of eight tools: `show_apps`, `show_app`, `show_connections`, `services`, `inspect`, `status`, `search` and `remix`. None of them runs an app. To run apps from ChatGPT, add `https://mcp.crabtalk.ai` or one app's own address yourself.
+The plugin shows and manages a person's MCP Apps on CrabTalk, in the chat. It connects to `https://mcp.crabtalk.ai/manage`, a fixed set of nine tools: `show_apps`, `show_app`, `show_connections`, `services`, `inspect`, `status`, `search`, `remix` and `send_feedback`. None of them runs a person's apps; `send_feedback` sends a message to the CrabTalk team. To run apps from ChatGPT, add `https://mcp.crabtalk.ai` or one app's own address yourself.
 
 ## Contents
 
