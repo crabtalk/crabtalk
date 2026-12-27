@@ -1,6 +1,9 @@
 [http]
 fetch = ["127.0.0.1"]
 
+[storage]
+size = "64MiB"
+
 [storage.migrations]
 service = "../../crates/crabkit/migrations/lake"
 
@@ -9,3 +12,5 @@ tick = "* * * * *"
 
 [image]
 name = "fixtures/feed"
+public = true
+remix = true

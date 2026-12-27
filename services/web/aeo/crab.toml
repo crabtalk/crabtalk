@@ -1,9 +1,0 @@
-[http]
-fetch = ["*"]
-
-[storage]
-size = "256MiB"
-
-[image]
-name = "crabtalk/aeo"
-public = true

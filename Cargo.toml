@@ -3,9 +3,6 @@ members = [
     "berm/*",
     "crates/*",
     "fixtures/*",
-    "services/agents/*",
-    "services/web/*",
-    "services/hello",
 ]
 resolver = "3"
 
