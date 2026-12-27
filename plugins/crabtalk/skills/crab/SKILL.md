@@ -32,7 +32,7 @@ When nothing fits, an app can be made from scratch, which needs a terminal.
 
 Check for the command with `crab --version`. If it is missing, ask before installing it, with the steps at `https://crabtalk.ai/docs/platform/quickstart.md`.
 
-1. Sign in with `crab auth login --device`. It prints a link; give it to the person, and run the same command again once they have approved.
+1. Sign in with `crab auth login`. It prints a link; give it to the person, and run the same command again once they have approved.
 2. Read an app with `crab inspect owner/name`.
 3. Use it with `crab call owner/name <tool> '<arguments as JSON>'`. Ask first when the tool changes or sends something.
 

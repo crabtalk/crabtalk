@@ -148,13 +148,9 @@ impl Client {
             .await
     }
 
-    /// Ask a person to sign this device in. Takes no token.
-    pub async fn ask_login(&self) -> Result<DeviceAuthorization, Error> {
-        self.json(self.at(Method::POST, "/requests/login")).await
-    }
-
-    /// Ask a person to authorize a named agent with a dedicated key.
-    pub async fn ask_agent_login(&self, client_name: &str) -> Result<DeviceAuthorization, Error> {
+    /// Ask a person to sign this computer in with a key named `client_name`.
+    /// Takes no token.
+    pub async fn ask_login(&self, client_name: &str) -> Result<DeviceAuthorization, Error> {
         let body = AgentLoginRequest {
             client_name: client_name.to_owned(),
         };

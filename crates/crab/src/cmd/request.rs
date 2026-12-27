@@ -1,7 +1,7 @@
 //! `crab request` — what the account asked a person to do, by its code: where
 //! it stands, or once it is no longer pending.
 
-use crate::{format, runtime, terminal};
+use crate::{deployment, format, runtime, terminal};
 use anyhow::{Result, bail};
 use crabtalk_sdk::{
     account::request::{Purchase, Request, RequestKind, RequestStatus},
@@ -186,6 +186,15 @@ pub fn run(client: &Client, code: &str, wait: bool, timeout: u64, json: bool) ->
             request.status,
             describe(&request)
         );
+    }
+    if request.kind == RequestKind::Deploy
+        && !json
+        && matches!(
+            request.status,
+            RequestStatus::Completed | RequestStatus::Failed
+        )
+    {
+        return deployment::outcome(&request);
     }
     match request.status {
         RequestStatus::Completed => Ok(()),

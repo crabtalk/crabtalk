@@ -31,8 +31,8 @@ struct Args {
     json: bool,
 
     /// Confirm terminal prompts. Commands with terminal prompts refuse without
-    /// a terminal unless this is given. Cloud deploys with --yes require an API
-    /// key with deployments:write; CLI sessions use browser approval instead.
+    /// a terminal unless this is given. A Cloud deploy goes live at once when the
+    /// sign-in holds deployments:write, and prints its approval link otherwise.
     #[arg(long, short, global = true)]
     yes: bool,
 
@@ -87,7 +87,8 @@ enum Command {
         #[arg(default_value = ".")]
         dir: PathBuf,
     },
-    /// Build and deploy your own source.
+    /// Build and deploy your own source. On Cloud it prints a link for a person
+    /// to approve, and exits.
     Deploy(cmd::deploy::Deploy),
     /// Remix another account's service: `crab remix <owner/name> [dir]` writes
     /// its folder; `crab remix` in the folder deploys it.
@@ -212,28 +213,24 @@ enum Command {
 enum AuthCommand {
     /// Sign in to Cloud and keep the credential as a context.
     ///
-    /// Prints a link and waits until the person approves it in their browser.
-    /// With `--device` nothing waits: an agent runs it, sends them the link,
-    /// and runs it again once they approve.
+    /// Prints a link for a person to approve in their browser, and exits. Run it
+    /// again once they approve to finish. It makes a key for this computer,
+    /// which every agent on it shares, and does nothing when the computer is
+    /// signed in already.
     Login {
         /// The Cloud to sign in to.
         #[arg(default_value = cmd::login::CLOUD)]
         host: String,
-        /// Request a key for this computer, which every agent on it shares. A
-        /// person approves it at the printed link. Uses the sign-in this
-        /// computer already has when it still works.
-        #[arg(long)]
-        device: bool,
         /// The key's name, in place of the computer's: an agent on a machine
         /// of its own gives its name.
-        #[arg(long, requires = "device")]
+        #[arg(long)]
         key_name: Option<String>,
         /// The context to keep the credential as; another one signs in to a
         /// second account.
         #[arg(long, default_value = cmd::login::CONTEXT)]
         name: String,
     },
-    /// Forget the session of the context in use, or of `--context`.
+    /// Forget the credential of the context in use, or of `--context`.
     Logout,
     /// Where `crab` connects, its credential access, and the account plan.
     Status,
@@ -712,10 +709,9 @@ fn run(release: &mut Release) -> Result<ExitCode> {
     match &args.command {
         Command::Auth(AuthCommand::Login {
             host,
-            device,
             key_name,
             name,
-        }) => cmd::login::run(name, host, *device, key_name.as_deref())?,
+        }) => cmd::login::run(name, host, key_name.as_deref())?,
         Command::Auth(AuthCommand::Logout) => cmd::logout::run(args.context.as_deref())?,
         Command::Auth(AuthCommand::Status) => {
             cmd::status::run(&client()?, contexts()?, args.context.as_deref(), json)?

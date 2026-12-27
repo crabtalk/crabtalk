@@ -12,7 +12,7 @@ use std::{
 };
 use tokio::{net::TcpListener, task};
 
-/// Run `crab auth login --device` once for each of `polls`, the first with
+/// Run `crab auth login` once for each of `polls`, the first with
 /// `--key-name grok-bot`, where the context `cloud` is kept and its credential
 /// answers `status`: how each run ended, what they asked for and the contexts
 /// they left. A run's poll is refused with its code, or answered a key at
@@ -86,7 +86,7 @@ async fn login_again(
     for (run, poll) in polls.iter().enumerate() {
         *answer.lock().unwrap() = *poll;
         let mut crab = Command::new(env!("CARGO_BIN_EXE_crab"));
-        crab.args(["auth", "login", &host, "--device"])
+        crab.args(["auth", "login", &host])
             .env(CONFIG, home.path())
             .env_remove(TOKEN);
         if run == 0 {

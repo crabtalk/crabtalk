@@ -5,43 +5,61 @@ use crate::{
 use anyhow::{Result, bail};
 use berm_api::{Deployed, digest};
 use crabtalk_sdk::{
-    account::request::RequestStatus,
-    client::Client,
+    account::request::{Request, RequestStatus},
+    client::{Client, Error},
     services::service::{DeployRequest, DeployResult, DeploySetRequest, UploadRequest},
 };
 use std::collections::BTreeMap;
 
+const UNAPPROVED: [&str; 2] = ["E0022", "E0026"];
+
 pub(crate) fn submit(
     client: &Client,
-    mut services: BTreeMap<String, DeployRequest>,
+    services: BTreeMap<String, DeployRequest>,
     copy_values: BTreeMap<String, BTreeMap<String, String>>,
     yes: bool,
 ) -> Result<()> {
-    if let Some(owner) = &client.owner
-        && !yes
-    {
-        return approved(client, owner.name(), services, copy_values);
+    let Some(owner) = &client.owner else {
+        return report_results(client, &runtime::wait(direct(client, services, yes))?);
+    };
+    if yes {
+        match runtime::wait(direct(client, services.clone(), yes)) {
+            Err(Error::Api {
+                explain: Some(code),
+                ..
+            }) if UNAPPROVED.contains(&code.as_str()) => {
+                eprintln!("this sign-in may not deploy by itself, so a person approves it");
+            }
+            deployed => return report_results(client, &deployed?),
+        }
     }
-    let deployed = match services.pop_first() {
+    let asked = runtime::wait(client.ask_deploy_for(owner.name(), services, copy_values, ""))?;
+    request::asked(&asked, false)
+}
+
+async fn direct(
+    client: &Client,
+    mut services: BTreeMap<String, DeployRequest>,
+    yes: bool,
+) -> Result<BTreeMap<String, DeployResult>, Error> {
+    match services.pop_first() {
         Some((name, request)) if services.is_empty() => {
-            let deployed = runtime::wait(client.deploy(&name, &request))?;
-            BTreeMap::from([(name, DeployResult::from(deployed))])
+            let deployed = client.deploy(&name, &request).await?;
+            Ok(BTreeMap::from([(name, DeployResult::from(deployed))]))
         }
         first => {
             services.extend(first);
-            runtime::wait(client.deploy_set(&DeploySetRequest {
-                services,
-                partial: !yes,
-            }))?
+            client
+                .deploy_set(&DeploySetRequest {
+                    services,
+                    partial: !yes,
+                })
+                .await
         }
-    };
-    report_results(client, &deployed)
+    }
 }
 
-pub(crate) fn report_results(
-    client: &Client,
-    results: &BTreeMap<String, DeployResult>,
-) -> Result<()> {
+fn report_results(client: &Client, results: &BTreeMap<String, DeployResult>) -> Result<()> {
     for (name, deployed) in results {
         match deployed {
             DeployResult::Live(deployed) => report(client, name, deployed)?,
@@ -59,45 +77,38 @@ pub(crate) fn report_results(
     Ok(())
 }
 
-pub(crate) fn approved(
-    client: &Client,
-    account: &str,
-    services: BTreeMap<String, DeployRequest>,
-    copy: BTreeMap<String, BTreeMap<String, String>>,
-) -> Result<()> {
-    let asked = runtime::wait(client.ask_deploy_for(account, services, copy, ""))?;
-    let minutes = (asked.expires_at - asked.created_at) / 60;
-    eprintln!(
-        "a person approves this request at the link, signed in, within {minutes} minutes; automation requires a key with deployments:write scope"
-    );
-    println!("{}", asked.url);
-    eprintln!(
-        "if this command stops early, follow the deploy with `crab request {} --wait`; deploying again replaces the link",
-        asked.code
-    );
-    let settled = request::settled(client, &asked.code, (minutes * 60) as u64)?;
-    match settled.status {
-        RequestStatus::Pending => bail!("nobody approved the request in {minutes} minutes"),
-        RequestStatus::Deploying | RequestStatus::Running => {
-            bail!("the request is still running; check its page for results")
-        }
-        RequestStatus::Declined => bail!("the person declined the request"),
-        RequestStatus::Expired => {
-            bail!("the request expired; check its page for results before submitting again")
-        }
-        RequestStatus::Completed | RequestStatus::Failed => {}
-    }
-    if let Some(failure) = &settled.failure {
-        match &settled.explain {
-            Some(code) => bail!("the approved request failed [{code}]: {failure}"),
-            None => bail!("the approved request failed: {failure}"),
+pub(crate) fn outcome(request: &Request) -> Result<()> {
+    if let Some(failure) = &request.failure {
+        match &request.explain {
+            Some(code) => bail!("the approved deploy failed [{code}]: {failure}"),
+            None => bail!("the approved deploy failed: {failure}"),
         }
     }
-    let mut results = settled.results;
-    for (name, deployed) in settled.deployed {
-        results.entry(name).or_insert_with(|| deployed.into());
+    let mut results = request.results.clone();
+    for (name, deployed) in &request.deployed {
+        results
+            .entry(name.clone())
+            .or_insert_with(|| deployed.clone().into());
     }
-    report_results(client, &results)
+    let mut failed = false;
+    for (name, result) in &results {
+        match result {
+            DeployResult::Live(deployed) => {
+                println!("{name}  live");
+                for broken in &deployed.breaks {
+                    println!("  breaks  {broken}");
+                }
+            }
+            DeployResult::Failed { failure, explain } => {
+                failed = true;
+                eprintln!("{name}: {failure} {}", explain.as_deref().unwrap_or(""));
+            }
+        }
+    }
+    if failed || request.status == RequestStatus::Failed {
+        bail!("some services failed");
+    }
+    Ok(())
 }
 
 /// Show what `name` serves now that `deployed` installed it, how it breaks

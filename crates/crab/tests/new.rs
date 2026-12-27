@@ -124,21 +124,3 @@ async fn renamed_starter_tools_build_and_state_survives_callers_and_restarts() -
     assert!(matches!(result, Output::Done(value) if value == r#""kept""#));
     Ok(())
 }
-
-#[test]
-fn deploy_help_distinguishes_browser_approval_from_terminal_confirmation() {
-    for args in [vec!["--help"], vec!["deploy", "--help"]] {
-        let output = Command::new(env!("CARGO_BIN_EXE_crab"))
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(output.status.success());
-        let help = String::from_utf8(output.stdout)
-            .unwrap()
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
-        assert!(help.contains("deployments:write"), "{help}");
-        assert!(help.contains("browser approval"), "{help}");
-    }
-}

@@ -39,7 +39,7 @@ crab auth login
 crab deploy
 ```
 
-A deploy prints a link for a person to approve. An agent signs in with `crab auth login --device`, which prints a link and exits; the same command finishes the sign-in once a person approves.
+Both print a link for a person to approve, and exit. Run `crab auth login` again once they approve to finish the sign-in; a deploy goes live by itself. `crab deploy --yes` goes live at once when the key holds `deployments:write`.
 
 ## Commands
 

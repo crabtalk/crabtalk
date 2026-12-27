@@ -1,4 +1,4 @@
-//! `crab auth logout` — forget the session a context holds.
+//! `crab auth logout` — forget the credential a context holds.
 
 use crate::context::Contexts;
 use anyhow::{Result, bail};
@@ -10,7 +10,7 @@ pub fn run(name: Option<&str>) -> Result<()> {
         bail!("no context in use; name one with `--context`");
     };
     let Some(context) = contexts.contexts.get_mut(&name) else {
-        bail!("{name:?} holds no session");
+        bail!("{name:?} holds no credential");
     };
     context.token = None;
     contexts.save()?;
