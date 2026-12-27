@@ -133,6 +133,9 @@ async fn mcp_uses_each_requests_caller_for_discovery_and_execution() -> Result<(
         .await?;
     let advertised = listed["result"]["tools"].as_array().unwrap();
     assert_eq!(advertised.len(), 6);
+    for tool in advertised {
+        assert!(tool["title"].is_string(), "{tool}");
+    }
     for (name, read_only) in [
         ("status", true),
         ("services", true),

@@ -1,6 +1,6 @@
 # Map
 
-CrabTalk hosts MCP Apps that AIs write. This repository holds the `crab` command, the runtime it deploys to, and the services and libraries built on them. "Berm" is the runtime's name.
+CrabTalk hosts MCP Apps that AIs write. This repository holds the `crab` command, the runtime it deploys to, and the libraries services are built from. "Berm" is the runtime's name. CrabTalk's own apps are in https://github.com/crabtalk/apps.
 
 | Folder | Holds |
 | --- | --- |
@@ -14,7 +14,6 @@ CrabTalk hosts MCP Apps that AIs write. This repository holds the `crab` command
 | `berm/berm` | Runs WebAssembly images |
 | `berm/host` | Deploys services, keeps their data and records, and runs calls into them |
 | `berm/build` | Builds a service's image |
-| `services/` | Deployable services in `agents/` and `web/`. Read `services/AGENTS.md` before changing one |
 | `skills/` | What agents install to build, deploy and debug services |
 | `fixtures/` | Services that exist only for tests |
 | `plugins/` | The ChatGPT plugin |

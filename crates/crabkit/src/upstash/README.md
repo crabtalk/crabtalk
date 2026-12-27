@@ -4,7 +4,7 @@ Read and write UTF-8 strings, manage expiry and counters, or run pipelines and t
 
 ```toml
 [dependencies]
-crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.5", features = ["upstash"] }
+crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.6", features = ["upstash"] }
 ```
 
 ```rust,ignore

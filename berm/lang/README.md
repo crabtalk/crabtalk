@@ -97,10 +97,10 @@ Past its arguments, a service reaches who called, its own state, a database, its
 
 `CallError::Refused` reports host policy. `CallError::explanation()` returns the explanation code when the host supplies one. `CallError::Failed` reports an operation or transport failure and can occur before dispatch. Establish delivery status before retrying a call with side effects.
 
-## License
-
-Apache-2.0
-
 `berm_lang::secret::owner(id, host)` reads ownership metadata for a resource granted to the deployment at that host, never its value. `http::fetch_all_literal_body` sends body bytes unchanged and substitutes secrets only in header values. Use it for user-supplied message content.
 
 Repeat `prompt = "find recent Rust releases"` on `#[tool]` or an OpenAPI operation entry for up to three prompts, at most 120 characters each. The built image stores them in `prompts`, and `crab inspect` lists them.
+
+## License
+
+Apache-2.0

@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.2.6",
+    "date": "2026-12-27",
+    "summary": "crab auth login is the one way to sign in, and a deploy prints a link for a person to approve and exits; crab deploy --yes goes live at once when your key may deploy, and prints the same link when it may not.",
+    "changed": [
+      "crab auth login makes this computer's key and exits after printing its link; run it again after the approval to finish. The --device flag is removed, and --key-name works without it",
+      "crab auth login no longer opens a personal session, so creating organizations and keys and setting spending limits are done on crabtalk.ai",
+      "crab deploy and crab remix print the approval link and exit instead of waiting; crab request CODE --wait follows the deploy and prints how each service ended",
+      "crab deploy --yes prints the approval link when the key lacks deployments:write, in place of failing",
+      "crabtalk-sdk: ask_login takes the key's name and replaces ask_agent_login",
+      "The local node's MCP tools have titles",
+      "The services moved to github.com/crabtalk/apps"
+    ],
+    "fixed": [
+      "crab build and crab deploy work from inside a service's folder in a Cargo workspace"
+    ]
+  },
+  {
     "version": "0.2.5",
     "date": "2026-12-26",
     "summary": "Each computer keeps one key that every agent on it shares, and crab says when a newer release is out; a call and the calls it makes share one budget with SQL time counted as CPU, a failed call keeps its error, and plans count calls in place of a compute allowance.",

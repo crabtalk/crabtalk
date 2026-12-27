@@ -256,7 +256,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "berm"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "berm-abi",
@@ -282,14 +282,14 @@ dependencies = [
 
 [[package]]
 name = "berm-abi"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "berm-account"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "berm-api",
@@ -303,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "berm-api"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "berm-abi",
@@ -333,7 +333,7 @@ dependencies = [
 
 [[package]]
 name = "berm-bare"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "berm-api",
@@ -345,7 +345,7 @@ dependencies = [
 
 [[package]]
 name = "berm-billing"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "berm-api",
@@ -359,14 +359,14 @@ dependencies = [
 
 [[package]]
 name = "berm-broken"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "berm-lang",
 ]
 
 [[package]]
 name = "berm-build"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "berm-abi",
@@ -380,7 +380,7 @@ dependencies = [
 
 [[package]]
 name = "berm-codegen"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "berm-abi",
  "berm-api",
@@ -393,7 +393,7 @@ dependencies = [
 
 [[package]]
 name = "berm-feed"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "berm-api",
@@ -407,7 +407,7 @@ dependencies = [
 
 [[package]]
 name = "berm-fixture"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "berm",
@@ -423,7 +423,7 @@ dependencies = [
 
 [[package]]
 name = "berm-host"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "axum",
@@ -452,7 +452,7 @@ dependencies = [
 
 [[package]]
 name = "berm-keeper"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "berm-api",
@@ -467,14 +467,14 @@ dependencies = [
 
 [[package]]
 name = "berm-kit"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "berm-lang",
 ]
 
 [[package]]
 name = "berm-lang"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "berm-abi",
  "berm-codegen",
@@ -498,7 +498,7 @@ dependencies = [
 
 [[package]]
 name = "berm-linked-services"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "berm-lang",
  "crabkit",
@@ -506,7 +506,7 @@ dependencies = [
 
 [[package]]
 name = "berm-openapi"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "berm-lang",
  "crab-openapi",
@@ -530,7 +530,7 @@ dependencies = [
 
 [[package]]
 name = "berm-site"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "berm-build",
@@ -545,7 +545,7 @@ dependencies = [
 
 [[package]]
 name = "berm-socket"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "berm-api",
@@ -946,95 +946,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "crab-aeo"
-version = "0.2.5"
-dependencies = [
- "anyhow",
- "berm",
- "berm-api",
- "berm-build",
- "berm-host",
- "berm-lang",
- "crab-robots",
- "crab-sitemap",
- "crabkit",
- "http-link",
- "scraper",
- "serde_json",
- "tokio",
- "url",
-]
-
-[[package]]
-name = "crab-agent-relay"
-version = "0.2.5"
-dependencies = [
- "anyhow",
- "berm-api",
- "berm-build",
- "berm-host",
- "berm-lang",
- "berm-rusqlite",
- "serde_json",
- "tokio",
- "url",
-]
-
-[[package]]
-name = "crab-analytics"
-version = "0.2.5"
-dependencies = [
- "anyhow",
- "berm",
- "berm-api",
- "berm-build",
- "berm-host",
- "berm-lang",
- "berm-rusqlite",
- "crabkit",
- "serde_json",
- "tokio",
- "url",
-]
-
-[[package]]
-name = "crab-docs"
-version = "0.2.5"
-dependencies = [
- "anyhow",
- "berm",
- "berm-api",
- "berm-build",
- "berm-host",
- "berm-lang",
- "berm-rusqlite",
- "crabkit",
- "serde_json",
- "tokio",
- "url",
-]
-
-[[package]]
-name = "crab-feedback"
-version = "0.2.5"
-dependencies = [
- "anyhow",
- "axum",
- "berm-api",
- "berm-build",
- "berm-host",
- "berm-lang",
- "serde_json",
- "tokio",
-]
-
-[[package]]
 name = "crab-html"
-version = "0.2.5"
+version = "0.2.6"
 
 [[package]]
 name = "crab-openapi"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "berm-api",
  "berm-build",
@@ -1052,36 +969,19 @@ dependencies = [
 
 [[package]]
 name = "crab-robots"
-version = "0.2.5"
+version = "0.2.6"
 
 [[package]]
 name = "crab-sitemap"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "crab-html",
  "xmlparser",
 ]
 
 [[package]]
-name = "crab-watch"
-version = "0.2.5"
-dependencies = [
- "anyhow",
- "berm",
- "berm-api",
- "berm-build",
- "berm-host",
- "berm-lang",
- "crab-sitemap",
- "crabkit",
- "serde_json",
- "tokio",
- "url",
-]
-
-[[package]]
 name = "crabkit"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "berm-lang",
  "crab-html",
@@ -1102,7 +1002,7 @@ dependencies = [
 
 [[package]]
 name = "crabtalk"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "axum",
@@ -1143,7 +1043,7 @@ dependencies = [
 
 [[package]]
 name = "crabtalk-sdk"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "berm-abi",
  "berm-api",
@@ -2217,13 +2117,6 @@ name = "heck"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
-
-[[package]]
-name = "hello"
-version = "0.2.5"
-dependencies = [
- "berm-lang",
-]
 
 [[package]]
 name = "hex"

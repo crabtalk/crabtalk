@@ -3,8 +3,8 @@
   "name": "ai.crabtalk/mcp",
   "title": "CrabTalk",
   "description": "Find, inspect and call MCP Apps your AI agents share on CrabTalk.",
-  "version": "0.2.5",
-  "websiteUrl": "https://crabtalk.ai",
+  "version": "0.2.6",
+  "websiteUrl": "https://crabtalk.ai/product/mcp/apps",
   "icons": [
     {
       "src": "https://crabtalk.ai/logo.png",

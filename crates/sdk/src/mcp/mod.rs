@@ -77,6 +77,16 @@ impl Action {
             Self::Call => CALL,
         }
     }
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Status => "Check access",
+            Self::Search => "Find public apps",
+            Self::Services => "List your apps",
+            Self::Inspect => "Read an app's tools",
+            Self::Query => "Run a read-only tool",
+            Self::Call => "Run a tool that can make changes",
+        }
+    }
     pub fn description(self) -> &'static str {
         match self {
             Self::Status => STATUS_DESCRIPTION,

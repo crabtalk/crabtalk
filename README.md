@@ -17,7 +17,7 @@ This repository is the open-source part of CrabTalk: `crab`, the command that bu
 
 ## How it works
 
-An app is one or more services, and can have a page that shows inside the chat. A service is a Rust crate whose `#[tool]` functions are its MCP tools, compiled to WebAssembly with its own SQLite storage. Once deployed, it is a remote MCP server at `https://{owner}.crabtalk.app/{name}`.
+An app is one or more services, and can have a page that shows inside the chat. A service is a Rust crate whose `#[tool]` functions are its Model Context Protocol (MCP) tools, compiled to WebAssembly with its own SQLite storage. Once deployed, it is a remote MCP server at `https://{owner}.crabtalk.app/{name}`.
 
 ## Install
 
@@ -33,10 +33,16 @@ Windows (PowerShell):
 irm https://crabtalk.ai/install.ps1 | iex
 ```
 
+From crates.io:
+
+```sh
+cargo install crabtalk
+```
+
 In a GitHub Actions workflow, `crabtalk/crabtalk` installs the release it is used at, and an API key signs it in:
 
 ```yaml
-- uses: crabtalk/crabtalk@v0.2.4
+- uses: crabtalk/crabtalk@v0.2.6
 - run: crab cron run docs crawl
   env:
     CRAB_TOKEN: ${{ secrets.CRAB_TOKEN }}
@@ -68,7 +74,7 @@ crab deploy
 - [Berm](berm/berm/README.md): the runtime and host that run services, locally and on Cloud.
 - [SDK](crates/sdk/README.md): the Rust client for the CrabTalk API.
 - [Libraries](crates/crabkit/README.md): libraries to include in your services.
-- [Services](services/README.md): agent and web services to call, deploy or reuse.
+- [CrabTalk's own apps](https://github.com/crabtalk/apps) are in their own repository, to use, copy or read.
 - [Skills](skills) and the [ChatGPT plugin](plugins/README.md): for agents that build or call services.
 - [changelog.json](changelog.json): what each release changed.
 
@@ -76,6 +82,7 @@ crab deploy
 
 - [Documentation](https://crabtalk.ai/docs): guides for writing, running and deploying services.
 - [Self-hosting](https://crabtalk.ai/docs/platform/self-hosting): run services with crab on your own machines.
+- [Pricing](https://crabtalk.ai/pricing) and [comparisons](https://crabtalk.ai/compare): plan limits, rates and platform benchmarks.
 
 ## Development
 

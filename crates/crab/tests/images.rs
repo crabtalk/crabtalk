@@ -129,11 +129,13 @@ fn a_batch_deploy_skips_a_service_that_sets_deploy_false() {
 async fn a_remix_folder_deploys_only_what_it_changes() {
     let requests = Arc::new(Mutex::new(Vec::<(Method, String, Value)>::new()));
     let captured = requests.clone();
+    let refusal = Arc::new(Mutex::new(None::<&str>));
+    let refused = refusal.clone();
     let manifest = json!({"abi_version":1,"version":"1.2.3","remix":true,"readme":"# Weather",
         "crons":{"refresh":"0 0 * * *"},
         "deps":{"vars":{"city":"","units":"metric"}},
         "tools":[{"name":"forecast","title":"Forecast","description":"Tomorrow's weather","public":true,"prompts":["will it rain"],"parameters":{}}]});
-    let app=Router::new().fallback(move|method:Method,uri:Uri,bytes:Bytes|{let captured=captured.clone();let manifest=manifest.clone();async move{
+    let app=Router::new().fallback(move|method:Method,uri:Uri,bytes:Bytes|{let captured=captured.clone();let manifest=manifest.clone();let refused=*refused.lock().unwrap();async move{
         let body=serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null);
         captured.lock().unwrap().push((method.clone(),uri.path().to_owned(),body));
         let path=uri.path();
@@ -141,6 +143,8 @@ async fn a_remix_folder_deploys_only_what_it_changes() {
         else if path.ends_with("/runtime"){json!({"tools":[],"deps":{},"events":[]})}
         else if path.ends_with("/terms"){json!({"tools":{},"deadline":1000})}
         else if path.ends_with("/secrets") || path.ends_with("/vars"){json!([])}
+        else if path=="/requests"{json!({"code":"WDJB-MJHT","url":"https://cloud.example/deploy/WDJB-MJHT","kind":"deploy","status":"pending","account":null,"context":"","created_at":0,"expires_at":900,"purchase":null,"plan":null,"price_micros":null,"service":null})}
+        else if let Some(explain)=refused.filter(|_|method==Method::PUT){return(StatusCode::FORBIDDEN,Json(json!({"error":"refused","explain":explain})))}
         else if method==Method::PUT{json!({"service":{"name":"weather","tools":[],"digest":"aaa"}})}
         else{return(StatusCode::NOT_FOUND,Json(json!({"error":"unexpected path"})));};
         (StatusCode::OK,Json(value))
@@ -195,6 +199,25 @@ async fn a_remix_folder_deploys_only_what_it_changes() {
         .await
         .unwrap()
         .unwrap();
+    let asked = || {
+        let requests = requests.lock().unwrap();
+        requests
+            .iter()
+            .filter(|(method, path, _)| *method == Method::POST && path == "/requests")
+            .count()
+    };
+    assert_eq!(asked(), 0);
+    for (explain, links) in [("E0022", 1), ("E0026", 2), ("E0021", 2)] {
+        *refusal.lock().unwrap() = Some(explain);
+        let ended = remix(vec!["remix".to_owned()], true).await.unwrap();
+        assert_eq!(ended.is_ok(), explain != "E0021", "{explain}");
+        assert_eq!(asked(), links, "{explain}");
+    }
+    remix(vec!["remix".to_owned()], false)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(asked(), 3);
     let requests = requests.lock().unwrap();
     let (_, _, body) = requests
         .iter()

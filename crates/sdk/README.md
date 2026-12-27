@@ -6,7 +6,7 @@ Rust types and HTTP client for the CrabTalk Cloud API at `https://api.crabtalk.a
 
 ```toml
 [dependencies]
-crabtalk-sdk = { version = "0.2.5", features = ["client"] }
+crabtalk-sdk = { version = "0.2.6", features = ["client"] }
 ```
 
 | Feature   | Adds                                              |
@@ -62,12 +62,12 @@ A `429` that names its `Retry-After` is sent again after that wait, up to three 
 
 `berm_api` is re-exported for the service, call and meter types the service calls return.
 
-## License
-
-Apache-2.0
-
 Service usage includes an optional `database` snapshot with `used`, `limit` and epoch-second `at`. Missing snapshots from older hosts are unknown. Account periods expose `storage.databases` and `storage.objects`, the two components of allocated storage.
 
 `Earned::net` reports profit after all attributed costs. `Earned::payable` excludes costs already charged to the owning account; payout calculations use this balance before transfer fees.
 
 `Client::auth_status` reads `GET /auth/status` for the current credential without a management scope. Its `account::auth::Status` distinguishes API keys, sessions and local callers; API keys include their account, permissions, expiry, daily budget and spend, and priced-service grants. The MCP `status` tool returns the same credential view.
+
+## License
+
+Apache-2.0

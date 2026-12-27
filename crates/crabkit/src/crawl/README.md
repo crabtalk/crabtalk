@@ -8,7 +8,7 @@ An incremental crawler for CrabTalk services: the domains a service watches, eac
 
 ```toml
 [dependencies]
-crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.5", features = ["crawl"] }
+crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.6", features = ["crawl"] }
 ```
 
 Declare the hosts it may read in the service's `crab.toml`, every public one here:

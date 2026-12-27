@@ -20,8 +20,8 @@ Repository paths refer to the public Crab checkout; use the source links when no
 | Secrets on Cloud and asking a person to set them | https://crabtalk.ai/docs/platform/secrets |
 | Declaring and using secrets in code | https://crabtalk.ai/docs/development/secrets |
 | An error that names a code, as `[E0001]` | `crab explain E0001`, https://crabtalk.ai/docs/errors/introduction |
-| Writing a service README for crabtalk.ai | [services/README-guide.md](https://github.com/crabtalk/crabtalk/blob/main/services/README-guide.md) |
+| Writing a service README for crabtalk.ai | [README-guide.md](https://github.com/crabtalk/apps/blob/main/README-guide.md) |
 | Linking service libraries | https://crabtalk.ai/docs/development/reuse |
-| A service or library's API and setup | `services/{agents,web}/<name>/README.md`, or `crates/crabkit/src/<name>/README.md` for a library |
+| A service or library's API and setup | `apps/<name>/README.md` in [crabtalk/apps](https://github.com/crabtalk/apps), or `crates/crabkit/src/<name>/README.md` for a library |
 | Classifying tools for discovery and choosing catalog jobs | https://crabtalk.ai/docs/platform/catalog |
 | Building a service from OpenAPI | https://crabtalk.ai/docs/development/openapi; macro reference: [crates/openapi/README.md](https://github.com/crabtalk/crabtalk/blob/main/crates/openapi/README.md) |

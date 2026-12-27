@@ -1,6 +1,6 @@
 # berm-host
 
-The shared host for Berm daemons, built on the Wasmtime-backed [`berm`](../berm) runtime.
+The shared host for Berm daemons, built on the Wasmtime-backed [`berm`](https://crates.io/crates/berm) runtime.
 
 `Host<E>` manages deployed services, persistent state, logs, crons and wakes, per-service databases, a log of each call, and usage accounting. The daemon authenticates callers and serves its own routes.
 
@@ -8,7 +8,7 @@ Implement `Env` to supply HTTP transport, image fetching, peer calls, secret res
 
 The `test` feature adds `berm_host::test`: a host whose edges a test holds, running a service's built image under the real engine. Fetches answer what the test arranged, the clock stands where the test set it, and the test fires the wakes the service armed.
 
-`Config` controls instance capacity, the most and the default budget of CPU, rows read, rows written and memory, call depth, executable residency, the disk compilation cache, and the database directory. See [`crab node`](../../crates/crab) for a daemon using this host.
+`Config` controls instance capacity, the most and the default budget of CPU, rows read, rows written and memory, call depth, executable residency, the disk compilation cache, and the database directory. See [`crab node`](https://crates.io/crates/crabtalk) for a daemon using this host.
 
 `code_cache` defaults to 64 MiB of accounted image bytes and `code_idle` to `"5m"`. Idle code is evicted without stopping or removing its deployment. The next outside, nested, scheduled or peer call reloads it. `cache_dir` defaults to `cache` beside the host state file and retains Wasmtime artifacts across restarts. Boot restores metadata without compiling code; older rows without a footprint compile once, record it and discard the executable. Restoration keeps existing deployments discoverable when their account allowance has been lowered. Metadata reads and storage sampling include cold services without warming them. Cache expiry does not change execution memory-time charges.
 
@@ -28,10 +28,6 @@ Service databases share caches of at most 64 idle writer connections and 64 idle
 
 Replay tapes hash HTTP requests before substituting credentials and retain responses as received. An upstream response can put a credential on a tape.
 
-## License
-
-AGPL-3.0-only
-
 An invocation scope can refuse admission with `berm_host::Denied`; outside calls keep that HTTP status. HTTP transports receive the sending invocation’s `chain` and `span` on each request.
 
 A service declaring `secret_resources = true` can use `{secret:ID}` for a runtime secret resource. `Secrets::grant` must authorize the complete deployment, resource ID and destination host. An authenticated call can use granted resources owned by its account. Scheduled calls require an account binding for the resource, deployment and destination, and the grant must still be active. Bindings survive host restarts. Rebind resources after a deployment moves to another host. Missing grants refuse the request before dispatch; HTTP permissions remain independently enforced. Individual resource IDs are not added to `Deps.secrets`.
@@ -39,3 +35,7 @@ A service declaring `secret_resources = true` can use `{secret:ID}` for a runtim
 `Secrets::resource_owner` supplies account ownership metadata for runtime-resource binding checks; its default returns no grant. `berm.secret.resource` and `berm.secret.bind` require the resource capability and HTTP permission. Binding requires an authenticated write call. `berm.http.fetch_all.literal_body` keeps body bytes literal while applying the usual header secret grants.
 
 A tool's `#[tool(idempotency = "24h")]` declaration declares a guarantee enforced by that tool or its upstream provider. The host does not add idempotency to arbitrary tools.
+
+## License
+
+AGPL-3.0-only

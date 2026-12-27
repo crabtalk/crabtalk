@@ -6,7 +6,7 @@ use anyhow::{Context, Result, bail};
 use berm_api::project::Project;
 use berm_build::{Builder, Workspace};
 use cargo_toml::{Manifest, Package};
-use std::path::{Path, PathBuf};
+use std::path::{self, Path, PathBuf};
 
 /// What the project file beside a service's or kit's `Cargo.toml` is called.
 pub const FILE: &str = berm_api::project::FILE;
@@ -63,7 +63,7 @@ impl Service {
         project.check_service(dir)?;
         let manifest = dir.join("Cargo.toml");
         let package = if manifest.is_file() {
-            Manifest::from_path(&manifest)
+            Manifest::from_path(path::absolute(&manifest)?)
                 .with_context(|| format!("cannot read {}", manifest.display()))?
                 .package
         } else {

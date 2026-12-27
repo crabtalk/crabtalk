@@ -8,7 +8,7 @@ The runtime of a source service: the feeds it follows, the items they show and t
 
 ```toml
 [dependencies]
-crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.5", features = ["lake"] }
+crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.6", features = ["lake"] }
 ```
 
 Its tables are `lake_items`, `lake_threads` and `lake_records`. Copy the files of [migrations/lake](https://github.com/crabtalk/crabtalk/tree/main/crates/crabkit/migrations/lake) into the service's `migrations/service/`, numbered after the ones already there.

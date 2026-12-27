@@ -2,7 +2,7 @@
 
 use crate::{
     context::{self, Context, Contexts, Pending},
-    runtime, terminal,
+    runtime,
 };
 use anyhow::{Context as _, Result, bail};
 use crabtalk_sdk::{
@@ -12,10 +12,7 @@ use crabtalk_sdk::{
     },
     client::{Client, Error, Owner},
 };
-use std::{
-    thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
-};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The Cloud `crab auth login` signs in to unless told another.
 pub const CLOUD: &str = "https://api.crabtalk.ai";
@@ -30,39 +27,16 @@ const KEY_NAME: usize = 100;
 enum Answer {
     Signed(DeviceToken),
     Pending,
-    SlowDown,
     Expired,
     Declined,
 }
 
-/// Sign in to `host` and keep the credential as context `name`. With `device`
-/// it is an agent key named `key`, or after this computer.
-pub fn run(name: &str, host: &str, device: bool, key: Option<&str>) -> Result<()> {
+/// Sign in to `host` with a key named `key`, or after this computer, kept as
+/// context `name`. The first run prints the link a person approves; a later one
+/// keeps the key.
+pub fn run(name: &str, host: &str, key: Option<&str>) -> Result<()> {
     context::reserved(name)?;
     let host = host.trim_end_matches('/');
-    if device {
-        return computer_key(name, host, key);
-    }
-    let client = Client::new(host);
-    let asked = runtime::wait(client.ask_login())?;
-    show(&asked, asked.expires_in / 60);
-    if !terminal::open(&asked.verification_uri_complete) {
-        println!("{}", asked.verification_uri_complete);
-    }
-    let mut interval = Duration::from_secs(asked.interval);
-    loop {
-        thread::sleep(interval);
-        match poll(&client, &asked)? {
-            Answer::Signed(signed) => return keep(name, host, signed),
-            Answer::Pending => {}
-            Answer::SlowDown => interval += Duration::from_secs(5),
-            Answer::Expired => bail!("the code expired; run `crab auth login` again"),
-            Answer::Declined => bail!(DECLINED),
-        }
-    }
-}
-
-fn computer_key(name: &str, host: &str, key: Option<&str>) -> Result<()> {
     if signed_in(name, host)? {
         return Ok(());
     }
@@ -84,7 +58,7 @@ fn computer_key(name: &str, host: &str, key: Option<&str>) -> Result<()> {
                 }
                 return Ok(());
             }
-            Answer::Pending | Answer::SlowDown => {
+            Answer::Pending => {
                 eprintln!("nobody has approved this sign-in yet");
                 hand_over(name, &kept);
                 return Ok(());
@@ -100,7 +74,7 @@ fn computer_key(name: &str, host: &str, key: Option<&str>) -> Result<()> {
             }
         }
     }
-    let asked = runtime::wait(client.ask_agent_login(&key))?;
+    let asked = runtime::wait(client.ask_login(&key))?;
     let pending = Pending {
         host: host.to_owned(),
         key,
@@ -116,12 +90,11 @@ fn computer_key(name: &str, host: &str, key: Option<&str>) -> Result<()> {
 fn poll(client: &Client, asked: &DeviceAuthorization) -> Result<Answer> {
     match runtime::wait(client.login_token(&asked.device_code)) {
         Ok(signed) => Ok(Answer::Signed(signed)),
-        Err(Error::Api { status: 429, .. }) => Ok(Answer::SlowDown),
+        Err(Error::Api { status: 429, .. }) => Ok(Answer::Pending),
         Err(Error::Api {
             code: Some(code), ..
         }) => match code.as_str() {
-            device::AUTHORIZATION_PENDING => Ok(Answer::Pending),
-            device::SLOW_DOWN => Ok(Answer::SlowDown),
+            device::AUTHORIZATION_PENDING | device::SLOW_DOWN => Ok(Answer::Pending),
             device::ACCESS_DENIED => Ok(Answer::Declined),
             device::EXPIRED_TOKEN => Ok(Answer::Expired),
             other => bail!("sign-in failed: {other}"),
@@ -144,7 +117,6 @@ fn hand_over(name: &str, pending: &Pending) {
     if pending.host != CLOUD {
         finish.push_str(&format!(" {}", pending.host));
     }
-    finish.push_str(" --device");
     if name != CONTEXT {
         finish.push_str(&format!(" --name {name}"));
     }

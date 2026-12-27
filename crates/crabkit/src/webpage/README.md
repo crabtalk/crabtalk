@@ -8,7 +8,7 @@ Fetches a public HTML page within bounds, reads its metadata, and converts it to
 
 ```toml
 [dependencies]
-crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.5", features = ["webpage"] }
+crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.6", features = ["webpage"] }
 ```
 
 Declare the hosts it may read in the service's `crab.toml`, every public one here:

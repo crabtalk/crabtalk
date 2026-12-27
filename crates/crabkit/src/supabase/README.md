@@ -8,7 +8,7 @@ Supabase over HTTPS through `berm.http.fetch`: PostgREST tables and Postgres fun
 
 ```toml
 [dependencies]
-crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.5", features = ["supabase"] }
+crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.6", features = ["supabase"] }
 ```
 
 Declare the credential in the service's `crab.toml`, its host your project's:
