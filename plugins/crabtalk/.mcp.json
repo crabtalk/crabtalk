@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "crabtalk": {
-      "url": "https://mcp.crabtalk.ai"
+      "url": "https://mcp.crabtalk.ai/manage"
     }
   }
 }

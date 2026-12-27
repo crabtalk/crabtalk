@@ -1,0 +1,4 @@
+interface:
+  display_name: "CrabTalk"
+  short_description: "Manage the apps you've made"
+  default_prompt: "Use $crab to show me my apps."
