@@ -42,7 +42,7 @@ cargo install crabtalk
 In a GitHub Actions workflow, `crabtalk/crabtalk` installs the release it is used at, and an API key signs it in:
 
 ```yaml
-- uses: crabtalk/crabtalk@v0.2.5
+- uses: crabtalk/crabtalk@v0.2.6
 - run: crab cron run docs crawl
   env:
     CRAB_TOKEN: ${{ secrets.CRAB_TOKEN }}

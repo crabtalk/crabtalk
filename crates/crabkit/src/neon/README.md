@@ -8,7 +8,7 @@ Neon's SQL over HTTP for CrabTalk services: parameterized statements and transac
 
 ```toml
 [dependencies]
-crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.5", features = ["neon"] }
+crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.6", features = ["neon"] }
 ```
 
 Declare the credential in the service's `crab.toml`, its host your project's SQL-over-HTTP endpoint: `api.` followed by the connection string’s host without its first label. For `ep-cool-river-123456.us-east-2.aws.neon.tech`, or its `-pooler` host, that is `api.us-east-2.aws.neon.tech`.
