@@ -6,7 +6,7 @@ branding:
   color: orange
 inputs:
   version:
-    description: The crab release to install, such as 0.1.12. Defaults to the release tag this action is used at, else the latest release.
+    description: The crab release to install, such as 0.2.5. Defaults to the release tag this action is used at, else the latest release.
     required: false
 runs:
   using: composite
