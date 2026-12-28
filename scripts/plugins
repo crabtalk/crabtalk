@@ -16,19 +16,25 @@ done
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-for manifest in claude/.claude-plugin .cursor-plugin .antigravity-plugin chatgpt/.codex-plugin; do
+for manifest in claude/.claude-plugin codex/.codex-plugin agy/.antigravity-plugin grok/.cursor-plugin chatgpt/.codex-plugin; do
   jq --arg version "$version" '.version = $version' "$plugins/$manifest/plugin.json" > "$work/manifest"
   cat "$work/manifest" > "$plugins/$manifest/plugin.json"
 done
-jq empty "$plugins/mcp_config.json" "$plugins/chatgpt/.mcp.json"
+jq empty "$plugins"/{agy,grok}/mcp_config.json "$plugins"/{codex,chatgpt}/.mcp.json
 
-rm -rf "$plugins/skills"
-cp -R skills "$plugins/skills"
+rm -rf "$plugins/shared/skills"
+cp -R skills "$plugins/shared/skills"
+
+for client in claude agy grok; do
+  cp -R "$plugins/shared" "$work/$client"
+  cp -R "$plugins/$client/." "$work/$client"
+done
 
 check() {
   if command -v "$1" > /dev/null; then "$@"; else echo "$1 isn't installed: its check was skipped"; fi
 }
-check agy plugin validate --strict "$plugins"
-check grok plugin validate "$plugins"
+check claude plugin validate --strict --profile directory "$work/claude"
+check agy plugin validate --strict "$work/agy"
+check grok plugin validate "$work/grok"
 
 echo "Updated $plugins to $version"

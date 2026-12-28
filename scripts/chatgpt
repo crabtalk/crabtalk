@@ -5,5 +5,5 @@ cd "${1:?usage: scripts/chatgpt <crabtalk/plugins folder>}"
 
 rm -f chatgpt.zip
 (cd chatgpt && zip -qr ../chatgpt.zip . -x "*.DS_Store")
-zip -q chatgpt.zip assets/logo.png
+(cd shared && zip -q ../chatgpt.zip assets/logo.png)
 echo "Packed $PWD/chatgpt.zip"
