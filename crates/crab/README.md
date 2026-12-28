@@ -45,7 +45,7 @@ Both print a link for a person to approve, and exit. Run `crab auth login` again
 
 | Command | What it does |
 |---|---|
-| `crab ls`, `crab start`, `crab stop`, `crab rm` | List, serve, stop and permanently delete services |
+| `crab ls`, `crab start`, `crab stop`, `crab rm` | List an account's services; serve, stop and permanently delete them |
 | `crab remix owner/name` | Run your own copy of another account's service |
 | `crab secret fill NAME` | Set a service's credentials at your terminal |
 | `crab budget bench DIR TOOL --cases FILE` | Measure a tool and suggest its budget |

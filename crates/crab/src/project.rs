@@ -6,6 +6,7 @@ use anyhow::{Context, Result, bail};
 use berm_api::project::Project;
 use berm_build::{Builder, Workspace};
 use cargo_toml::{Manifest, Package};
+use crabtalk_sdk::client::Client;
 use std::path::{self, Path, PathBuf};
 
 /// What the project file beside a service's or kit's `Cargo.toml` is called.
@@ -34,8 +35,9 @@ pub fn read(dir: &Path) -> Result<Project> {
 }
 
 /// Explicit names, or the current directory's services selected as by
-/// `crab deploy`. Fails when none are selected.
-pub fn selected(names: &[String]) -> Result<Vec<String>> {
+/// `crab deploy`: on Cloud as `account/service`, as `[image] name` names them.
+/// Fails when none are selected.
+pub fn selected(client: &Client, names: &[String]) -> Result<Vec<String>> {
     if !names.is_empty() {
         return Ok(names.to_vec());
     }
@@ -43,7 +45,13 @@ pub fn selected(names: &[String]) -> Result<Vec<String>> {
     let names = selected
         .services
         .iter()
-        .map(|service| service.name().map(str::to_owned))
+        .map(|service| {
+            let name = service.name()?;
+            Ok(match client.owner {
+                Some(_) => format!("{}/{name}", service.account()?),
+                None => name.to_owned(),
+            })
+        })
         .collect::<Result<Vec<_>>>()?;
     if names.is_empty() {
         bail!("no service here; name one");
@@ -89,6 +97,17 @@ impl Service {
             );
         }
         Ok(name)
+    }
+
+    /// The Cloud account `[image] name` names.
+    pub fn account(&self) -> Result<&str> {
+        let Some(image) = &self.project.image else {
+            bail!(
+                "{}: on Cloud a service belongs to the account its [image] name names, as name = \"account/service\"",
+                self.dir.display()
+            );
+        };
+        Ok(&image.name.owner)
     }
 
     pub fn version(&self) -> Result<String> {

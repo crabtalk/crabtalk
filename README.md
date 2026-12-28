@@ -43,10 +43,9 @@ In a GitHub Actions workflow, `crabtalk/crabtalk` installs the release it is use
 
 ```yaml
 - uses: crabtalk/crabtalk@v0.2.6
-- run: crab cron run docs crawl
+- run: crab cron run acme/docs crawl
   env:
     CRAB_TOKEN: ${{ secrets.CRAB_TOKEN }}
-    CRAB_ORG: acme
 ```
 
 ## Quick start

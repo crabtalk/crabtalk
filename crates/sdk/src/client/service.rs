@@ -7,7 +7,7 @@ use crate::{
         domain::{AddDomain, Domain},
         service::{
             Billing, Costed, DeployRequest, DeployResult, DeploySetRequest, Deployment,
-            DeploymentStatus, Image, ImageSummary, MeteredDay, Secret, SetSecret, Terms,
+            DeploymentStatus, Image, ImageSummary, MeteredDay, Owned, Secret, SetSecret, Terms,
             ToolCosted, UpgradePolicy, Upload, UploadRequest,
         },
     },
@@ -26,9 +26,12 @@ impl Client {
         self.stream(self.at(Method::GET, &path)).await
     }
 
-    /// Every service the account runs.
-    pub async fn list(&self) -> Result<Vec<Service>, Error> {
-        self.json(self.at(Method::GET, &self.addressed().services()))
+    /// The services of `account`, a person or an org by handle or id, that the
+    /// caller may see; the client's own account's when it is `None`.
+    pub async fn list(&self, account: Option<&str>) -> Result<Vec<Owned>, Error> {
+        let own = self.addressed();
+        let account = account.unwrap_or_else(|| own.name());
+        self.json(self.at(Method::GET, &format!("/services/{account}")))
             .await
     }
 

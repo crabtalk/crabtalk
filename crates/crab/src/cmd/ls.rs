@@ -1,33 +1,22 @@
-//! `crab ls` — what is deployed.
+//! `crab ls` — what an account runs.
 
 use crate::{runtime, terminal};
-use anyhow::Result;
-use berm_api::Service;
-use crabtalk_sdk::client::{Client, Error};
-use futures_util::future;
-use serde::Serialize;
+use anyhow::{Result, bail};
+use crabtalk_sdk::{
+    client::Client,
+    services::service::{Owned, Status},
+};
 
 /// Enough of a digest to tell two images apart at a glance, which is all a
 /// listing is for. `inspect` prints the whole one.
 const SHORT: usize = 12;
 
-/// A deployed service, and whether it is stopped.
-#[derive(Serialize)]
-struct Listed {
-    #[serde(flatten)]
-    service: Service,
-    stopped: bool,
-}
-
-pub fn run(client: &Client, json: bool) -> Result<()> {
-    let services = runtime::wait(async {
-        let services = client.list().await?;
-        future::try_join_all(services.into_iter().map(|service| async {
-            let stopped = client.listing(&service.name).await?.stopped;
-            Ok::<_, Error>(Listed { service, stopped })
-        }))
-        .await
-    })?;
+/// List the services of `account`, or of the context's own account.
+pub fn run(client: &Client, account: Option<&str>, json: bool) -> Result<()> {
+    if account.is_some() && client.owner.is_none() {
+        bail!("the local node has no accounts: list its services with `crab ls`");
+    }
+    let services = runtime::wait(client.list(account))?;
     if json {
         return terminal::json(&services);
     }
@@ -38,7 +27,7 @@ pub fn run(client: &Client, json: bool) -> Result<()> {
 
     let width = services
         .iter()
-        .map(|listed| listed.service.name.len())
+        .map(|owned| owned.service.name.len())
         .max()
         .unwrap_or(0)
         .max("NAME".len());
@@ -47,27 +36,30 @@ pub fn run(client: &Client, json: bool) -> Result<()> {
         "{:<width$}  {:<SHORT$}  {:<7}  TOOLS",
         "NAME", "DIGEST", "STATE"
     );
-    for Listed { service, stopped } in &services {
-        let state = match stopped {
-            true => "stopped",
-            false => "running",
+    for owned in &services {
+        let state = match owned.status {
+            Status::Running => "running",
+            Status::Stopped => "stopped",
+            Status::Failing => "failing",
         };
         println!(
             "{:<width$}  {:<SHORT$}  {state:<7}  {}",
-            service.name,
-            digest(service),
-            tools(service),
+            owned.service.name,
+            digest(owned),
+            tools(owned),
         );
     }
     Ok(())
 }
 
-fn digest(service: &Service) -> &str {
-    service.digest.get(..SHORT).unwrap_or(&service.digest)
+fn digest(owned: &Owned) -> &str {
+    let digest = &owned.service.digest;
+    digest.get(..SHORT).unwrap_or(digest)
 }
 
-fn tools(service: &Service) -> String {
-    service
+fn tools(owned: &Owned) -> String {
+    owned
+        .service
         .tools
         .iter()
         .map(|tool| tool.name.as_str())

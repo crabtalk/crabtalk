@@ -30,11 +30,11 @@ Sign in with `crab auth login`. The key belongs to the computer and every agent 
 
 ## Deploying
 
-- `crab deploy [dir]` builds and deploys your own source, leaving out services whose `crab.toml` sets `deploy = false` unless their own directory or `-p` names them. Repeat `-p <name>` to select workspace services. On Cloud each service deploys into the account its `[image] name` names, whatever account the context selects; `--org` is refused, and one deploy's services must name one account. The approval link lasts 15 minutes and a newer deploy of the same service replaces it.
+- `crab deploy [dir]` builds and deploys your own source, leaving out services whose `crab.toml` sets `deploy = false` unless their own directory or `-p` names them. Repeat `-p <name>` to select workspace services. On Cloud each service deploys into the account its `[image] name` names, whatever account the context signs in as, and one deploy's services must name one account. The approval link lasts 15 minutes and a newer deploy of the same service replaces it.
 - `crab deploy --yes` goes live at once when the key holds `deployments:write`, and prints the approval link when it doesn't; use it only when the person asked you to deploy without their review. When asking through the API, the deploy request's `context` is one short sentence describing the change, at most 160 characters.
 - For pending approvals and recorded outcomes, use `crab-debug`.
 - When redeploying a remix on Cloud, the host keeps a compatible existing storage reservation. A source redeploy sends the reservation from its build. See `crab-build` for storage sizing and tool budgets.
-- `crab stop <service>` and `crab start <service>` stop and serve a service, keeping its data; `crab rm <service>` deletes it and its data permanently; a new service under the same name starts empty, and callers keep their own caller storage. It asks first, and refuses without a terminal unless given `--yes`: pass `--yes` only when the person asked to delete it. On Cloud it takes a key with `services:write`. Stop only when the person asks.
+- `crab stop <service>` and `crab start <service>`, with `owner/name` for another account's service or no name in the service's folder, stop and serve a service, keeping its data; `crab rm <service>` deletes it and its data permanently; a new service under the same name starts empty, and callers keep their own caller storage. It asks first, and refuses without a terminal unless given `--yes`: pass `--yes`, with the service named, only when the person asked to delete it. On Cloud it takes a key with `services:write`. Stop only when the person asks.
 
 ## Marketplaces
 
