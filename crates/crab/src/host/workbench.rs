@@ -9,7 +9,7 @@ use axum::{
     routing::get,
 };
 use berm_api::{
-    host,
+    Access, host,
     ui::{self, Csp},
 };
 use berm_host::{Denied, deny};
@@ -112,7 +112,7 @@ async fn services(State(daemon): State<Arc<Daemon>>) -> Json<Vec<WorkbenchServic
             let tools: Vec<WorkbenchTool> = service
                 .tools
                 .into_iter()
-                .filter(|tool| tool.public && !tool.socket)
+                .filter(|tool| tool.callable_by(Access::Private))
                 .map(|tool| WorkbenchTool {
                     name: tool.name,
                     title: tool.title,

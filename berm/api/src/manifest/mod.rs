@@ -149,12 +149,12 @@ impl TryFrom<ToolRecord> for ToolSpec {
         let mut tool = record.spec;
         if tool.cron || tool.webhook.is_some() {
             anyhow::ensure!(
-                record.access == Access::Internal,
-                "host-triggered tool {} must be internal",
+                record.access == Access::Private,
+                "host-triggered tool {} must be private",
                 tool.name
             );
         }
-        tool.set_access(Some(record.access));
+        tool.set_access(record.access);
         tool.check_declaration()?;
         Ok(tool)
     }

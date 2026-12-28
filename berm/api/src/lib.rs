@@ -351,9 +351,8 @@ pub struct ToolSpec {
     pub request: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub deprecated: bool,
-    /// Callable by accounts and other services. A tool that is not is only
-    /// called by its host, for the service's own wakes, crons, Stripe events
-    /// and webhooks.
+    /// Callable by every account and other services. A tool that is not is
+    /// private: the account running the service calls it, its members included.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub public: bool,
     /// Callable from outside with no sign-in. A public tool that is not is
@@ -406,10 +405,10 @@ impl ToolSpec {
     }
 
     /// What a call's arguments are checked against: the `parameters` of a
-    /// public tool whose schema declares `properties`.
+    /// tool callers reach whose schema declares `properties`.
     #[cfg(feature = "jsonschema")]
     pub fn validator(&self) -> Option<anyhow::Result<schema::Validator>> {
-        (self.public && self.parameters.get("properties").is_some())
+        (!self.hosted() && self.parameters.get("properties").is_some())
             .then(|| schema::Validator::try_from(&self.parameters))
     }
 
@@ -441,7 +440,7 @@ impl ToolSpec {
         if let Some(price) = tool.price {
             anyhow::ensure!(
                 tool.public && price >= ToolSpec::MIN_PRICE,
-                "a priced tool must have caller access and a price of at least 100 USD micros"
+                "a priced tool must be public and have a price of at least 100 USD micros"
             );
         }
         if let Some(budget) = tool.budget {
@@ -456,13 +455,13 @@ impl ToolSpec {
         );
         anyhow::ensure!(
             tool.public || tool.catalog.is_none(),
-            "an internal tool has no catalog job"
+            "a private tool has no catalog job"
         );
         if let Some(page) = &tool.ui {
             ui::check_name(page)?;
             anyhow::ensure!(
-                tool.public && !tool.socket && !tool.cron && tool.webhook.is_none(),
-                "tool {} names ui {page:?} and must be a callable public tool",
+                !tool.socket && !tool.hosted(),
+                "tool {} names ui {page:?} and must take calls",
                 tool.name
             );
         }
@@ -470,46 +469,52 @@ impl ToolSpec {
     }
 
     /// Whether an MCP host may open its page with no conversation behind it:
-    /// a public query naming a `ui` that requires no argument.
+    /// a query naming a `ui` that requires no argument.
     pub fn entrypoint(&self) -> bool {
         self.ui.is_some()
-            && self.public
             && self.query
             && self.parameters["required"]
                 .as_array()
                 .is_none_or(Vec::is_empty)
     }
 
-    /// Who may call it, as `access` in its declaration says it; `None` is
-    /// internal.
-    pub fn access(&self) -> Option<Access> {
+    /// Who may call it, as `access` in its declaration says it.
+    pub fn access(&self) -> Access {
         match (self.public, self.anonymous) {
-            (false, _) => None,
-            (true, true) => Some(Access::Anonymous),
-            (true, false) => Some(Access::Public),
+            (false, _) => Access::Private,
+            (true, true) => Access::Anonymous,
+            (true, false) => Access::Public,
         }
     }
 
-    /// Whether an outside call reaches it: `signed_in` when an account stands
-    /// behind the call. A socket tool takes no calls.
-    pub fn callable_by(&self, signed_in: bool) -> bool {
-        !self.socket && self.public && (signed_in || self.anonymous)
+    pub fn hosted(&self) -> bool {
+        self.cron || self.webhook.is_some()
     }
 
-    /// Set who may call it to `access`; `None` makes it internal.
-    pub fn set_access(&mut self, access: Option<Access>) {
-        self.public = access.is_some_and(|access| access != Access::Internal);
-        self.anonymous = access == Some(Access::Anonymous);
+    pub fn visible_to(&self, standing: Access) -> bool {
+        self.public || (standing == Access::Private && !self.hosted())
+    }
+
+    /// Whether a caller of `standing` may call it. A socket tool takes no
+    /// calls.
+    pub fn callable_by(&self, standing: Access) -> bool {
+        !self.socket && !self.hosted() && self.access() >= standing
+    }
+
+    pub fn set_access(&mut self, access: Access) {
+        self.public = access != Access::Private;
+        self.anonymous = access == Access::Anonymous;
     }
 }
 
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 /// Which callers the compiled tool declaration permits.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Access {
     #[default]
-    Internal,
+    #[serde(alias = "internal")]
+    Private,
     /// Every caller an account stands behind: a session, a key, an app, or
     /// another service.
     Public,
@@ -517,17 +522,11 @@ pub enum Access {
     Anonymous,
 }
 
-impl Access {
-    pub fn covers(self, previous: Self) -> bool {
-        self == previous || self == Self::Anonymous
-    }
-}
-
-/// `internal`, `public` or `anonymous`, as `#[tool]` spells it.
+/// `private`, `public` or `anonymous`, as `#[tool]` spells it.
 impl std::fmt::Display for Access {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::Internal => "internal",
+            Self::Private => "private",
             Self::Public => "public",
             Self::Anonymous => "anonymous",
         })

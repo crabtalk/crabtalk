@@ -120,11 +120,12 @@ impl<E: Env> Host<E> {
     ) -> Result<Called, Denied> {
         let args = args.into();
         let deployed = self.deployed(service)?;
+        let standing = Caller::standing(caller.as_ref(), host::split(service).0);
         let Some(spec) = deployed
             .manifest
             .tools
             .iter()
-            .find(|spec| spec.name == tool && spec.public)
+            .find(|spec| spec.name == tool && spec.visible_to(standing))
         else {
             return Err(deny(
                 StatusCode::NOT_FOUND,
@@ -170,7 +171,7 @@ impl<E: Env> Host<E> {
         }
     }
 
-    /// Whether `caller` reaches `spec`, a public tool of `service`: refused
+    /// Whether `caller` reaches `spec`, a tool of `service` visible to it: refused
     /// when the service is stopped, or it takes no anonymous caller and
     /// `caller` is one. A refusal is recorded.
     pub(crate) fn reaches(

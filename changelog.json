@@ -15,6 +15,7 @@
       "--org is taken only by crab secret resource; an organization has no keys of its own, and its billing is on crabtalk.ai",
       "crabtalk-sdk: Client::list takes an account and answers Owned, and Client::user reads a person's profile",
       "crabtalk-sdk: ask_login takes the key's name and replaces ask_agent_login",
+      "A tool without access is private, in place of internal: the account running the service and its members call it, and everyone else gets a 404. A tool's access is private, public or anonymous; images that say internal keep running",
       "The local node's MCP tools have titles",
       "The services moved to github.com/crabtalk/apps"
     ],

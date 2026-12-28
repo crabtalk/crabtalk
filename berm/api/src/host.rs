@@ -1,6 +1,6 @@
 //! What a host's daemons and peers send it, and what it answers with.
 
-use crate::{Budget, Logged, Meter, Output};
+use crate::{Access, Budget, Logged, Meter, Output};
 use http::{HeaderName, HeaderValue, Response, header};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -123,6 +123,22 @@ impl Caller {
 
     pub fn client_ip(&self) -> Option<IpAddr> {
         self.client.as_deref()?.parse().ok()
+    }
+
+    pub fn owns(&self, scope: &str) -> bool {
+        scope.is_empty()
+            || match self.app {
+                Some(_) => self.id == scope,
+                None => self.account() == scope || self.member,
+            }
+    }
+
+    pub fn standing(caller: Option<&Self>, scope: &str) -> Access {
+        match caller {
+            None => Access::Anonymous,
+            Some(caller) if caller.app.is_none() && caller.owns(scope) => Access::Private,
+            Some(_) => Access::Public,
+        }
     }
 
     /// Whether it names one party: an account, or an app's verified end user.

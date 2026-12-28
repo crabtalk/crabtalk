@@ -35,7 +35,7 @@ CrabTalk hosts MCP Apps that AIs write. This repository holds the `crab` command
 
 # Catalog classification
 
-- When adding or changing a deployable service, check that every tool with `access` has an appropriate `catalog` job. Internal cron and webhook handlers remain unclassified.
+- When adding or changing a deployable service, check that every public or anonymous tool has an appropriate `catalog` job. Private tools and cron and webhook handlers remain unclassified.
 - Verify platform prefixes and category assignments in `crates/sdk/catalog.toml`. Report when a registry or job change affects the category and example-service tables at https://crabtalk.ai/docs/platform/catalog.
 - Run `cargo nextest run -p crabtalk-sdk --test catalog` after changing catalog metadata.
 

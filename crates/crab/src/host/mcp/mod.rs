@@ -57,7 +57,7 @@ impl Mcp {
                 .manifest
                 .tools
                 .iter()
-                .any(|tool| deployed.listed(tool) && tool.callable_by(caller.is_some()))
+                .any(|tool| deployed.listed(tool) && tool.callable_by(Caller::standing(caller, "")))
     }
 
     fn definition(&self, name: &str, caller: Option<&Caller>) -> Option<Service> {
@@ -67,7 +67,7 @@ impl Mcp {
         let mut service = self.node.host.idl(name).ok()?;
         service
             .tools
-            .retain(|tool| tool.callable_by(caller.is_some()));
+            .retain(|tool| tool.callable_by(Caller::standing(caller, "")));
         (!service.tools.is_empty()).then_some(service)
     }
 
@@ -90,7 +90,7 @@ impl Mcp {
                 let tools: Vec<_> = manifest
                     .tools
                     .iter()
-                    .filter(|tool| tool.callable_by(caller.is_some()))
+                    .filter(|tool| tool.callable_by(Caller::standing(caller, "")))
                     .collect();
                 let score = 3 * count(&deployed.name)
                     + 2 * count(&manifest.description)

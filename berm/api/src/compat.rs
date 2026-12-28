@@ -121,7 +121,7 @@ fn tool(old: &ToolSpec, new: &ToolSpec, found: &mut Vec<String>) {
         found.push("no longer public".to_owned());
         return;
     }
-    if !new.access().unwrap().covers(old.access().unwrap()) {
+    if new.access() < old.access() {
         found.push(if old.anonymous && !new.anonymous {
             "no longer takes anonymous calls".to_owned()
         } else {

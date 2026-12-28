@@ -1,11 +1,11 @@
-error: tool inbox names ui "inbox" and must be a callable public tool
- --> tests/ui/tool_ui_internal.rs:5:4
+error: tool inbox names ui "inbox" and must take calls
+ --> tests/ui/tool_ui_cron.rs:5:4
   |
 5 | fn inbox() -> Result<()> {
   |    ^^^^^
 
 warning: unused import: `Result`
- --> tests/ui/tool_ui_internal.rs:1:17
+ --> tests/ui/tool_ui_cron.rs:1:17
   |
 1 | use berm_lang::{Result, tool};
   |                 ^^^^^^

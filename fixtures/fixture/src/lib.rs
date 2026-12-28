@@ -442,7 +442,7 @@ pub fn nest(query: String, page: Option<u32>) -> Result<Echo> {
 /// milliseconds until it has run three times. Proves an invocation can
 /// outlive the one that asked for it, and that what crosses the gap is the
 /// service's own keys.
-#[tool(access = "internal")]
+#[tool(access = "private")]
 pub fn tick(delay: u64) -> Result<Round> {
     let round = berm_lang::get::<u64>("ticks").ok().flatten().unwrap_or(0) + 1;
     berm_lang::set("ticks", &round)?;

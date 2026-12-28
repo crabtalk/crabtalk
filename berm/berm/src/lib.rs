@@ -219,11 +219,11 @@ impl Caller {
                 Some(app) => Self::App {
                     id: app.as_str().into(),
                     account: caller.id.as_str().into(),
-                    owner: scope.is_empty() || caller.id == scope,
+                    owner: caller.owns(scope),
                 },
                 None => Self::Account {
                     id: caller.account().into(),
-                    owner: scope.is_empty() || caller.account() == scope || caller.member,
+                    owner: caller.owns(scope),
                 },
             },
         }

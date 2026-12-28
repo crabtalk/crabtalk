@@ -12,16 +12,16 @@ crab_openapi::service! {
     client: crate::CLIENT,
     tools: cfg(feature = "tools"),
     operations: {
-        #[tool(access = "internal")]
+        #[tool(access = "private")]
         /// Read an item
         fetch_item: "GET /items/{itemId}",
-        #[tool(access = "internal")]
+        #[tool(access = "private")]
         /// Create an item
         create_item: "POST /items",
-        #[tool(access = "internal", prompt = "Check whether the API is reachable", prompt = "Verify the API before syncing", prompt = "Check API availability")]
+        #[tool(access = "private", prompt = "Check whether the API is reachable", prompt = "Verify the API before syncing", prompt = "Check API availability")]
         /// Ping the API
         ping: "GET /ping",
-        #[tool(access = "internal")]
+        #[tool(access = "private")]
         /// Send optional input
         optional: "POST /optional",
     },

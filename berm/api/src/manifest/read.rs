@@ -20,7 +20,7 @@ impl ToolRecord {
     /// The tool as an accepted image declared it, checked by its deploy.
     fn accepted(self) -> ToolSpec {
         let mut tool = self.spec;
-        tool.set_access(Some(self.access));
+        tool.set_access(self.access);
         tool
     }
 }
