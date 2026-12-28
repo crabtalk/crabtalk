@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+plugins=$(cd "${1:?usage: scripts/plugins <crabtalk/plugins folder>}" && pwd)
+cd "$(dirname "$0")/.."
+
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+
+for skill in skills/*/; do
+  name=$(basename "$skill")
+  if ! grep -qx "name: $name" "$skill/SKILL.md"; then
+    echo "skills/$name/SKILL.md doesn't name itself $name" >&2
+    exit 1
+  fi
+done
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+for manifest in .claude-plugin .cursor-plugin .antigravity-plugin chatgpt/.codex-plugin; do
+  jq --arg version "$version" '.version = $version' "$plugins/$manifest/plugin.json" > "$work/manifest"
+  cat "$work/manifest" > "$plugins/$manifest/plugin.json"
+done
+jq empty "$plugins/mcp_config.json" "$plugins/chatgpt/.mcp.json"
+
+rm -rf "$plugins/skills"
+cp -R skills "$plugins/skills"
+
+check() {
+  if command -v "$1" > /dev/null; then "$@"; else echo "$1 isn't installed: its check was skipped"; fi
+}
+check claude plugin validate --strict --profile directory "$plugins"
+check agy plugin validate --strict "$plugins"
+check grok plugin validate "$plugins"
+
+echo "Updated $plugins to $version"

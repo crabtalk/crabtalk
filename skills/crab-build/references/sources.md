@@ -5,7 +5,7 @@ Repository paths refer to the public Crab checkout; use the source links when no
 | Question | Source |
 | --- | --- |
 | The CLI and contexts | https://crabtalk.ai/docs/platform/cli, https://crabtalk.ai/docs/platform/contexts |
-| The plugins for ChatGPT, Grok, Cursor and Antigravity | [crabtalk/plugins](https://github.com/crabtalk/plugins) |
+| The plugins for Claude, ChatGPT, Grok, Cursor and Antigravity | [crabtalk/plugins](https://github.com/crabtalk/plugins) |
 | A whole working service to start from: its files and the commands that test, build, deploy and call it | https://crabtalk.ai/docs/development/complete-service |
 | `#[tool(...)]` and its `query`, `cron`, `webhook`, `socket`; `#[derive(Schema)]`, `#[event]`, `emit!`, `#[error_code]`, `declare_service!`: what each accepts and generates | https://crabtalk.ai/docs/development/macros |
 | Durable `#[tool(events = "name")]` sources, typed event pages and resume cursors | [berm/lang/README.md#durable-event-sources](https://github.com/crabtalk/crabtalk/blob/main/berm/lang/README.md#durable-event-sources), [berm/host/README.md](https://github.com/crabtalk/crabtalk/blob/main/berm/host/README.md) |

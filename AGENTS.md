@@ -15,6 +15,7 @@ CrabTalk hosts MCP Apps that AIs write. This repository holds the `crab` command
 | `berm/host` | Deploys services, keeps their data and records, and runs calls into them |
 | `berm/build` | Builds a service's image |
 | `skills/` | What agents install to build, deploy and debug services |
+| `scripts/` | Updates https://github.com/crabtalk/plugins to this version, and packs its ChatGPT ZIP |
 | `fixtures/` | Services that exist only for tests |
 
 # Build and test
