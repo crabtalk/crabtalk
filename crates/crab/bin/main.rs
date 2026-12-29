@@ -2,7 +2,9 @@ use anyhow::Result;
 use berm_api::project::UnknownKey;
 use berm_host::Denied;
 use clap::{
-    Args as Arguments, CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind,
+    Args as Arguments, CommandFactory, FromArgMatches, Parser, Subcommand,
+    builder::{PossibleValuesParser, TypedValueParser},
+    error::ErrorKind,
 };
 use crabtalk::{cmd, context::Contexts, release::Release};
 use crabtalk_sdk::{
@@ -444,7 +446,7 @@ enum KeyCommand {
         #[arg(long)]
         days: Option<u32>,
         /// Key permissions, replacing the default read permissions.
-        #[arg(long, default_values_t = Scope::defaults())]
+        #[arg(long, value_parser = scopes(), default_values_t = Scope::defaults())]
         scope: Vec<Scope>,
         /// Create a key without management permissions.
         #[arg(long, conflicts_with = "scope")]
@@ -452,10 +454,14 @@ enum KeyCommand {
     },
     /// Revoke a key.
     Rm { id: String },
-    /// Ask an owner of the account to let the key `crab` signs in with call
-    /// other accounts' priced services, or spend more a day. Prints the link
-    /// to send them.
+    /// Ask an owner of the account to give the key `crab` signs in with more
+    /// permissions, let it call other accounts' priced services, or let it
+    /// spend more a day. Prints the link to send them.
     Ask {
+        /// A permission to hold; repeat it for each. `crab auth status` lists
+        /// those held.
+        #[arg(long, value_parser = scopes())]
+        scope: Vec<Scope>,
         /// A priced service to call, `{owner}/{name}`.
         #[arg(long = "service")]
         services: Vec<String>,
@@ -633,6 +639,11 @@ fn main() -> ExitCode {
     }
     release.notice(matches!(refusal, Some((Some("E0118"), _))) || e.chain().any(unknown_key));
     ExitCode::FAILURE
+}
+
+fn scopes() -> impl TypedValueParser<Value = Scope> {
+    PossibleValuesParser::new(Scope::ALL.map(|scope| scope.to_string()))
+        .try_map(|name| name.parse::<Scope>())
 }
 
 /// Leave the global `--context` out of `command`'s help and its subcommands',
@@ -914,10 +925,11 @@ fn run(release: &mut Release) -> Result<ExitCode> {
                 )?,
                 KeyCommand::Rm { id } => cmd::key::rm(&client, id, yes)?,
                 KeyCommand::Ask {
+                    scope,
                     services,
                     budget,
                     context,
-                } => cmd::key::ask(&client, services, *budget, context, json)?,
+                } => cmd::key::ask(&client, scope, services, *budget, context, json)?,
                 KeyCommand::Grant { id, service } => cmd::key::grant(&client, id, service)?,
                 KeyCommand::Ungrant { id, service } => cmd::key::ungrant(&client, id, service)?,
                 KeyCommand::Budget { id, usd } => cmd::key::budget(&client, id, *usd, json)?,

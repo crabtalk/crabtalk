@@ -3,6 +3,7 @@
 
 use crate::{
     account::{
+        key::Scope,
         request::{
             AgentLoginRequest, CreateRequest, DeviceAuthorization, DeviceToken, DeviceTokenRequest,
             Purchase, Request,
@@ -126,11 +127,13 @@ impl Client {
     /// day.
     pub async fn ask_grant(
         &self,
+        scope: Vec<Scope>,
         services: Vec<String>,
         budget: Option<i64>,
         context: &str,
     ) -> Result<Request, Error> {
         self.ask(&CreateRequest::Grant {
+            scope,
             services,
             budget,
             context: context.to_owned(),

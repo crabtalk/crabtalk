@@ -47,7 +47,7 @@ http = "1"
 base64 = { version = "0.22", default-features = false, features = ["alloc"] }
 bytesize = { version = "2.7", features = ["serde"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive", "string"] }
 cpu-time = "1"
 croner = "4"
 dlmalloc = { version = "0.2", features = ["global"] }

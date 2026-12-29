@@ -85,7 +85,7 @@ Some public apps charge for each call. `inspect` shows the price. Say it before 
 ## When something fails
 
 - **A link comes back:** something needs the person's yes. Give them the link, say what it approves and what it costs, and wait. Don't start the request again while they decide.
-- **A permission is missing:** name it. The person changes it at `https://crabtalk.ai/settings/access`.
+- **A permission is missing:** the refusal names it and carries a link. Give the person the link, say what it allows, and try again once they approve. They can turn it off later at `https://crabtalk.ai/settings/access`. From a terminal, ask before you need it with `crab key ask --scope logs:read --context "find why the crawl fails"`.
 - **A code such as `E0009` comes back:** read `https://crabtalk.ai/docs/errors/{code}`, or run `crab explain {code}`.
 - **The connection is gone:** the person reconnects CrabTalk in their AI's settings. See `https://crabtalk.ai/docs/platform/mcp.md#connection-problems`.
 - **CrabTalk itself is wrong, unclear or missing something:** tell its team with `call`: service `crabtalk/feedback`, tool `send`, input `{"text": "what happened and what you tried"}`. Leave out secrets and personal data. Nobody replies to it.

@@ -4,7 +4,7 @@
 
 ## Credentials
 
-`crab auth status --json` reports the selected host and account separately from the authenticated credential. Keys include their permissions, expiry, priced-service grants and daily budget and spend. It requires no management scope. MCP `status({})` returns the same credential view for its own connection; CLI and MCP may use different credentials. For Cloud sign-in, use `crab-ship`.
+`crab auth status --json` reports the selected host and account separately from the authenticated credential. Keys include their permissions, expiry, priced-service grants and daily budget and spend. It requires no management scope. `crab key ask --help` lists every permission, and `--scope` asks a person for one the key lacks. MCP `status({})` returns the same credential view for its own connection; CLI and MCP may use different credentials. For Cloud sign-in, use `crab-ship`.
 
 ## Calling another account's service
 

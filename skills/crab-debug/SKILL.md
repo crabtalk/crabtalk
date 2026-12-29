@@ -23,7 +23,7 @@ A refusal that names a code, as `Error: 402 [E0001]: …`, is explained by `crab
 | `crab usage <service>` | What it used each of the last 30 days, including sampled database allocation (\`—\` when no sample exists). With no service, Cloud account totals and plan usage. |
 | `crab usage <service> --month` | What it cost this UTC month, by resource; `--month YYYY-MM` for another. Cloud only. |
 
-Cloud reads require account ownership and the matching API-key permission. See [Calls and logs](https://crabtalk.ai/docs/platform/monitoring).
+Cloud reads require account ownership and the matching API-key permission: `calls:read` for calls, `logs:read` for logs, `usage:read` for usage. A key without `logs:read` is common, so ask for it first with `crab key ask --scope logs:read --context "<what you are debugging>"`; a refused read carries the same kind of link. Send the person the link, wait with `crab request <code> --wait`, then read again. See [Calls and logs](https://crabtalk.ai/docs/platform/monitoring).
 
 ## Replay a failed call
 
