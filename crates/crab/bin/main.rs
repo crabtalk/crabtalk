@@ -9,7 +9,7 @@ use clap::{
 use crabtalk::{cmd, context::Contexts, release::Release};
 use crabtalk_sdk::{
     account::{billing::PortalFlow, key::Scope, org::Role, request::Purchase},
-    client::{Client, Error, Owner},
+    client::{Client, Error},
 };
 use std::{cell::OnceCell, io::IsTerminal, path::PathBuf, process::ExitCode};
 
@@ -192,9 +192,15 @@ enum Command {
     /// call, and what it may spend a day.
     #[command(subcommand)]
     Key(KeyCommand),
-    /// The apps a website calls the account's services through.
-    #[command(subcommand)]
-    App(AppCommand),
+    /// The websites whose pages call the account's services, each sending its
+    /// id as `X-App`.
+    Site {
+        /// Use this org's websites, by handle or id, in place of your own.
+        #[arg(long, global = true)]
+        org: Option<String>,
+        #[command(subcommand)]
+        action: SiteCommand,
+    },
     /// Orgs, their members and invitations; with `join`, the orgs that
     /// invited you.
     #[command(subcommand)]
@@ -481,8 +487,7 @@ enum KeyCommand {
 }
 
 #[derive(Arguments)]
-struct AppFields {
-    name: String,
+struct SiteFields {
     /// An origin a browser may call from, `scheme://host[:port]`, or `*`.
     #[arg(long = "origin", required_unless_present = "mcp")]
     origins: Vec<String>,
@@ -498,19 +503,46 @@ struct AppFields {
 }
 
 #[derive(Subcommand)]
-enum AppCommand {
-    /// List the account's apps.
+enum SiteCommand {
+    /// List the account's websites.
     Ls,
-    /// Make an app.
-    Create(AppFields),
-    /// Replace an app.
-    Update {
-        id: String,
+    /// Add a website, printing the id its pages send as `X-App`.
+    Create {
+        /// What to call it here, such as `example.com`.
+        name: String,
         #[command(flatten)]
-        fields: AppFields,
+        fields: SiteFields,
     },
-    /// Delete an app.
-    Rm { id: String },
+    /// Replace a website's origins, services and issuers: those left out are
+    /// cleared. `grant` and `revoke` change one service and keep the rest.
+    Update {
+        /// The website, by name or id.
+        site: String,
+        /// A new name for it.
+        #[arg(long)]
+        name: Option<String>,
+        #[command(flatten)]
+        fields: SiteFields,
+    },
+    /// Let a website call one more service, keeping the rest of it.
+    Grant {
+        /// The website, by name or id.
+        site: String,
+        /// The service, `{owner}/{name}`.
+        service: String,
+    },
+    /// Stop a website calling one service, keeping the rest of it.
+    Revoke {
+        /// The website, by name or id.
+        site: String,
+        /// The service, `{owner}/{name}`.
+        service: String,
+    },
+    /// Delete a website: its pages' calls stop working.
+    Rm {
+        /// The website, by name or id.
+        site: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -699,6 +731,15 @@ fn run(release: &mut Release) -> Result<ExitCode> {
         Ok::<_, anyhow::Error>(loaded.get_or_init(|| contexts))
     };
     let client = || Ok::<_, anyhow::Error>(Client::from(contexts()?.get(args.context.as_deref())?));
+    let within = |org: Option<&str>| {
+        let context = contexts()?.get(args.context.as_deref())?;
+        let Some(org) = org else {
+            return Ok(Client::from(context));
+        };
+        anyhow::ensure!(context.owner.is_some(), "the local node has no orgs");
+        let owner = context.account(org);
+        Ok(Client::from(context).owner(owner))
+    };
     // The Cloud whose rates price the context's calls.
     let image_cloud = || {
         let contexts = contexts()?;
@@ -814,10 +855,7 @@ fn run(release: &mut Release) -> Result<ExitCode> {
             cmd::sunset::run(&client()?, name, tool, on.as_deref())?
         }
         Command::Secret(SecretCommand::Resource { org, action }) => {
-            let client = match org {
-                Some(org) => client()?.owner(Owner::Org(org.clone())),
-                None => client()?,
-            };
+            let client = within(org.as_deref())?;
             match action {
                 SecretResourceCommand::Create { name } => {
                     cmd::secret::create_resource(&client, name)?
@@ -935,11 +973,11 @@ fn run(release: &mut Release) -> Result<ExitCode> {
                 KeyCommand::Budget { id, usd } => cmd::key::budget(&client, id, *usd, json)?,
             }
         }
-        Command::App(action) => {
-            let client = client()?;
-            let request = |fields: &AppFields| {
-                cmd::app::request(
-                    &fields.name,
+        Command::Site { org, action } => {
+            let client = within(org.as_deref())?;
+            let request = |name: &str, fields: &SiteFields| {
+                cmd::site::request(
+                    name,
                     &fields.origins,
                     &fields.services,
                     &fields.issuers,
@@ -947,12 +985,22 @@ fn run(release: &mut Release) -> Result<ExitCode> {
                 )
             };
             match action {
-                AppCommand::Ls => cmd::app::ls(&client, json)?,
-                AppCommand::Create(fields) => cmd::app::create(&client, &request(fields)?, json)?,
-                AppCommand::Update { id, fields } => {
-                    cmd::app::update(&client, id, &request(fields)?, json)?
+                SiteCommand::Ls => cmd::site::ls(&client, json)?,
+                SiteCommand::Create { name, fields } => {
+                    cmd::site::create(&client, &request(name, fields)?, json)?
                 }
-                AppCommand::Rm { id } => cmd::app::rm(&client, id, yes)?,
+                SiteCommand::Update { site, name, fields } => {
+                    let site = cmd::site::find(&client, site)?;
+                    let name = name.as_deref().unwrap_or(&site.name);
+                    cmd::site::update(&client, &site.id, &request(name, fields)?, json)?
+                }
+                SiteCommand::Grant { site, service } => {
+                    cmd::site::grant(&client, site, service, json)?
+                }
+                SiteCommand::Revoke { site, service } => {
+                    cmd::site::revoke(&client, site, service, yes, json)?
+                }
+                SiteCommand::Rm { site } => cmd::site::rm(&client, site, yes)?,
             }
         }
         Command::Org(action) => {

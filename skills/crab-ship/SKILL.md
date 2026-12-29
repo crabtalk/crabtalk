@@ -1,6 +1,6 @@
 ---
 name: crab-ship
-description: Deploy, publish and administer CrabTalk services on Cloud with the Crab CLI. Use for Cloud sign-in, deployment approval, plans and credit, provisioning secrets, granting priced-tool access, payouts, images or deployment settings.
+description: Deploy, publish and administer CrabTalk services on Cloud with the Crab CLI. Use for Cloud sign-in, deployment approval, plans and credit, provisioning secrets, granting priced-tool access, letting a website call services, payouts, images or deployment settings.
 ---
 
 # Ship and operate on Cloud
@@ -56,6 +56,16 @@ Keep secret values out of chat and tool output. Read provisioning status by name
 
 - A deploy that sets prices is refused until the account has a payout account that can receive payouts, a US one. The account owner can start Stripe onboarding with `crab earnings connect`, which prints the URL and tries to open it in their browser. Deploy after Stripe enables payouts. `crab earnings` shows each month's revenue, cut, compute and net.
 - `crab sunset <service> <tool> <YYYY-MM-DD>` stops serving a deprecated tool from that UTC day; without a day it keeps serving it.
+
+## Websites
+
+A web page calls services from its visitors' browsers with a website's id, never with an API key.
+
+- `crab site create example.com --origin https://example.com --service <owner>/<name>` adds one and prints its id; with JSON output it is `id`. Name it after the site. Repeat `--origin` for each address its pages are served from, such as `http://localhost:5173`, and `--service` for each service. Put the id in the site's code, sent as `X-App` on every call. It is public.
+- `crab site grant example.com <owner>/<name>` lets it call one more service, and `crab site revoke` stops one; both keep the rest. `crab site update` replaces every origin, service and issuer, so use it only to change those.
+- `crab site ls` lists each site's name, id, origins and services. `--org <org>` on any of these acts on an org's websites. `crab site rm` is refused to a key: the person deletes a website at crabtalk.ai.
+- It takes a key with `apps:write`, which only an account's owner can use. When the key lacks it, ask once with `crab key ask --scope apps:write`, which includes reading.
+- Without a signed-in user, a website reaches only tools with `access = "anonymous"`. Anyone can send its id from a script, and the calls count against the website's account, so grant only services whose anonymous tools the public may run. See [Browser apps](https://crabtalk.ai/docs/platform/apps).
 
 ## Images
 
