@@ -65,6 +65,25 @@ pub fn instant(ms: u64) -> String {
     )
 }
 
+/// Epoch milliseconds as `2026-10-18T14:00:00.123Z`, which [`moment`] reads.
+pub fn exact(ms: i64) -> String {
+    chrono::DateTime::from_timestamp_millis(ms).map_or_else(
+        || ms.to_string(),
+        |at| at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+    )
+}
+
+pub fn moment(text: &str) -> Result<i64, String> {
+    if let Ok(at) = chrono::DateTime::parse_from_rfc3339(text) {
+        return Ok(at.timestamp_millis());
+    }
+    ["%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"]
+        .iter()
+        .find_map(|format| chrono::NaiveDateTime::parse_from_str(text, format).ok())
+        .map(|at| at.and_utc().timestamp_millis())
+        .ok_or_else(|| "use 2026-12-29 14:45, in UTC, or RFC 3339".to_owned())
+}
+
 /// A JSON Schema's type for terminal output.
 pub fn schema(schema: &Value) -> String {
     for key in ["anyOf", "oneOf"] {

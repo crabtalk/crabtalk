@@ -479,7 +479,7 @@ impl<E: Env> Host<E> {
     /// The service `service` runs, none when it runs none or one this host
     /// cannot read, such as one built against another ABI. Read under its
     /// deploy lock.
-    async fn current(&self, service: &str) -> Result<Option<Arc<Service>>, Denied> {
+    pub(super) async fn current(&self, service: &str) -> Result<Option<Arc<Service>>, Denied> {
         let (scope, name) = host::split(service);
         let Some(row) = service::row(&self.store, scope, name).await? else {
             return Ok(None);

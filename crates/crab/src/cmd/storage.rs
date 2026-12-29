@@ -21,8 +21,18 @@ pub enum Action {
     /// SQLite file.
     Export {
         name: String,
+        /// As it was then, up to 7 days ago: `2026-12-29 14:45` UTC, or RFC 3339.
+        #[arg(long, value_parser = format::moment)]
+        at: Option<i64>,
         #[arg(short, long)]
         out: Option<PathBuf>,
+    },
+    /// Return a service's storage to what it was, undoing every change since.
+    Restore {
+        name: String,
+        /// Up to 7 days ago: `2026-12-29 14:45` UTC, or RFC 3339.
+        #[arg(long, value_parser = format::moment)]
+        at: i64,
     },
 }
 
@@ -70,7 +80,32 @@ pub fn run(client: &Client, action: Option<&Action>, json: bool, yes: bool) -> R
             terminal::confirm(yes, &format!("Delete caller storage {id}"))?;
             runtime::wait(client.delete_caller_storage(&id))?;
         }
-        Some(Action::Export { name, out }) => export::run(client, name, out.as_deref())?,
+        Some(Action::Export { name, at, out }) => export::run(client, name, *at, out.as_deref())?,
+        Some(Action::Restore { name, at }) => {
+            terminal::confirm(
+                yes,
+                &format!(
+                    "Return {name}'s storage to {}, refusing its calls while it restores",
+                    format::exact(*at)
+                ),
+            )?;
+            let restored = runtime::wait(client.restore(name, *at))?;
+            if json {
+                return terminal::json(&restored);
+            }
+            if let Some(at) = restored.at {
+                println!("{name} is back to its last change by {}", format::exact(at));
+            }
+            for migration in &restored.migrations {
+                println!("applied {migration}");
+            }
+            if let Some(undo) = restored.undo {
+                println!(
+                    "To undo: crab storage restore {name} --at {}",
+                    format::exact(undo)
+                );
+            }
+        }
     }
     Ok(())
 }

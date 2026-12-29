@@ -45,11 +45,13 @@ use tokio::{
 use tower::Layer;
 
 pub use deploy::Installed;
+pub use restore::{Restoring, discard};
 
 mod deploy;
 mod export;
 mod fetch;
 mod nest;
+mod restore;
 mod secrets;
 mod set;
 

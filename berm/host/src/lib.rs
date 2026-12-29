@@ -21,7 +21,7 @@ pub use api::{
 };
 pub use config::Config;
 pub use env::{Alone, Clock, Edges, Env, Images, Observe, Peers, Secrets, System};
-pub use host::{Host, Installed};
+pub use host::{Host, Installed, Restoring, discard};
 pub use images::Stored;
 pub use state::store::Store;
 
@@ -74,6 +74,8 @@ impl Denied {
     pub(crate) const DATA_UNAVAILABLE: &str = "E0079";
     pub(crate) const SEEDED: &str = "E0080";
     pub(crate) const SEED_SIZE: &str = "E0081";
+    pub(crate) const OTHER_SCHEMA: &str = "E0137";
+    pub(crate) const NO_DATABASE: &str = "E0138";
 
     pub(crate) const PAUSED: &'static str = "E0018";
 

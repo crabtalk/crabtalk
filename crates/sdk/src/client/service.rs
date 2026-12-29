@@ -7,8 +7,9 @@ use crate::{
         domain::{AddDomain, Domain},
         service::{
             Billing, Costed, DeployRequest, DeployResult, DeploySetRequest, Deployment,
-            DeploymentStatus, Image, ImageSummary, MeteredDay, Owned, Secret, SetSecret, Terms,
-            ToolCosted, UpgradePolicy, Upload, UploadRequest,
+            DeploymentStatus, ExportRequest, Image, ImageSummary, MeteredDay, Owned, Recovery,
+            RecoveryState, RestoreRequest, Secret, SetSecret, Terms, ToolCosted, UpgradePolicy,
+            Upload, UploadRequest,
         },
     },
 };
@@ -17,13 +18,66 @@ use berm_api::{
     host::{self, CallInput, Caller, CronJob, Crons, Live, ToolUpdate, Wakes},
 };
 use reqwest::{Body, Method, RequestBuilder};
-use std::collections::BTreeMap;
+use serde::Serialize;
+use std::{collections::BTreeMap, time::Duration};
+
+const EXPORTS: &str = "/exports";
+const RESTORES: &str = "/restores";
+const POLL: Duration = Duration::from_secs(1);
 
 impl Client {
-    /// Stream the service's seed-compatible SQLite data export.
-    pub async fn export(&self, name: &str) -> Result<reqwest::Response, Error> {
-        let path = format!("{}{}", self.path_of(name), host::EXPORT);
-        self.stream(self.at(Method::GET, &path)).await
+    /// Stream the service's seed-compatible SQLite data export, as it is now or, from
+    /// Cloud's backups, as it was `at` milliseconds since the Unix epoch.
+    pub async fn export(&self, name: &str, at: Option<i64>) -> Result<reqwest::Response, Error> {
+        if self.owner.is_none() {
+            if at.is_some() {
+                return Err(Error::Host("a local node keeps no backups"));
+            }
+            let path = format!("{}{}", self.path_of(name), host::EXPORT);
+            return self.stream(self.at(Method::GET, &path)).await;
+        }
+        let export = self.recover(name, EXPORTS, &ExportRequest { at }).await?;
+        let url = export
+            .url
+            .ok_or_else(|| Error::Decode("the export has no url".to_owned()))?;
+        self.stream(self.http.get(url)).await
+    }
+
+    /// Return the service's storage to what it was `at` milliseconds since the Unix epoch.
+    pub async fn restore(&self, name: &str, at: i64) -> Result<Recovery, Error> {
+        if self.owner.is_none() {
+            return Err(Error::Host("a local node keeps no backups"));
+        }
+        self.recover(name, RESTORES, &RestoreRequest { at }).await
+    }
+
+    async fn recover(
+        &self,
+        name: &str,
+        kind: &str,
+        request: &impl Serialize,
+    ) -> Result<Recovery, Error> {
+        let path = format!("{}{kind}", self.path_of(name));
+        let mut recovery: Recovery = self
+            .json(self.at(Method::POST, &path).json(request))
+            .await?;
+        while recovery.state == RecoveryState::Working {
+            tokio::time::sleep(POLL).await;
+            recovery = self
+                .json(self.at(Method::GET, &format!("{path}/{}", recovery.id)))
+                .await?;
+        }
+        match recovery.state {
+            RecoveryState::Failed => Err(Error::Api {
+                status: 409,
+                code: None,
+                message: recovery.error.unwrap_or_default(),
+                reset_at: None,
+                explain: recovery.explain,
+                request: None,
+            }),
+            _ => Ok(recovery),
+        }
     }
 
     /// The services of `account`, a person or an org by handle or id, that the
