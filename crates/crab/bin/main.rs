@@ -213,8 +213,8 @@ enum Command {
 enum AuthCommand {
     /// Sign in to Cloud and keep the credential as a context.
     ///
-    /// Prints a link for a person to approve in their browser, and exits. Run it
-    /// again once they approve to finish. It makes a key for this computer,
+    /// Prints a link for a person to approve in their browser, and exits. Run
+    /// `crab auth status` once they approve to finish. It makes a key for this computer,
     /// which every agent on it shares, and does nothing when the computer is
     /// signed in already.
     Login {
@@ -229,6 +229,8 @@ enum AuthCommand {
     /// Forget the credential of the context in use, or of `--context`.
     Logout,
     /// Where `crab` connects, its credential access, and the account plan.
+    ///
+    /// Finishes a sign-in a person has approved, and fails while one waits.
     Status,
 }
 
@@ -702,6 +704,13 @@ fn run(release: &mut Release) -> Result<ExitCode> {
         }
         Command::Auth(AuthCommand::Logout) => cmd::logout::run(args.context.as_deref())?,
         Command::Auth(AuthCommand::Status) => {
+            if args
+                .context
+                .as_deref()
+                .is_none_or(|name| name == cmd::login::CONTEXT)
+            {
+                cmd::login::finish()?;
+            }
             cmd::status::run(&client()?, contexts()?, args.context.as_deref(), json)?
         }
         Command::Request {

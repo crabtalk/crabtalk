@@ -19,7 +19,7 @@ For CLI refusals that name an explanation code, use `crab-debug`.
 
 ## Signing in
 
-Sign in with `crab auth login`. The key belongs to the computer and every agent on it shares it: when the computer is already signed in, the command says so and makes no new key. On a machine of your own, add `--key-name <your name>`, such as `grok-bot`, so the person can tell which key it is. The command prints a link and code that last 30 minutes, and exits. The person reviews the key's name, account, permissions and daily budget and approves a dedicated key; then run `crab auth login` again to finish. Before they approve, it prints the same link; after it expired, a new one. They can also enter the code at `crabtalk.ai/device` and later manage the key under Computers and API keys on their Account page. The key works in every account the person belongs to, within their role there.
+Sign in with `crab auth login`. The key belongs to the computer and every agent on it shares it: when the computer is already signed in, the command says so and makes no new key. On a machine of your own, add `--key-name <your name>`, such as `grok-bot`, so the person can tell which key it is. The command prints a link and code that last 30 minutes, and exits. The person reviews the key's name, account, permissions and daily budget and approves a dedicated key; then run `crab auth status` to finish. Before they approve, it fails and prints the same link; after the link expired, run `crab auth login` for a new one. They can also enter the code at `crabtalk.ai/device` and later manage the key under Computers and API keys on their Account page. The key works in every account the person belongs to, within their role there.
 
 ## Plans and credit
 

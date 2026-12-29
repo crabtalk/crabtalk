@@ -12,12 +12,13 @@ use std::{
 };
 use tokio::{net::TcpListener, task};
 
-/// Run `crab auth login` once for each of `polls`, the first with
-/// `--key-name grok-bot`, where the context `cloud` is kept and its credential
+/// Run `crab auth login --key-name grok-bot`, then `then` once for each other of
+/// `polls`, where the context `cloud` is kept and its credential
 /// answers `status`: how each run ended, what they asked for and the contexts
 /// they left. A run's poll is refused with its code, or answered a key at
 /// `None`.
 async fn login_again(
+    then: &'static str,
     status: StatusCode,
     polls: &[Option<&'static str>],
 ) -> (Vec<Output>, Vec<Value>, Contexts) {
@@ -86,11 +87,13 @@ async fn login_again(
     for (run, poll) in polls.iter().enumerate() {
         *answer.lock().unwrap() = *poll;
         let mut crab = Command::new(env!("CARGO_BIN_EXE_crab"));
-        crab.args(["auth", "login", &host])
-            .env(CONFIG, home.path())
-            .env_remove(TOKEN);
+        crab.env(CONFIG, home.path()).env_remove(TOKEN);
         if run == 0 {
-            crab.args(["--key-name", "grok-bot"]);
+            crab.args(["auth", "login", &host, "--key-name", "grok-bot"]);
+        } else if then == "login" {
+            crab.args(["auth", then, &host]);
+        } else {
+            crab.args(["auth", then]);
         }
         outputs.push(
             task::spawn_blocking(move || crab.output().unwrap())
@@ -106,7 +109,7 @@ async fn login_again(
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_computer_already_signed_in_keeps_its_key_and_uses_it() {
-    let (outputs, asked, kept) = login_again(StatusCode::OK, &[None]).await;
+    let (outputs, asked, kept) = login_again("login", StatusCode::OK, &[None]).await;
     assert!(outputs[0].status.success());
     assert!(asked.is_empty());
     assert_eq!(kept.current.as_deref(), Some("cloud"));
@@ -117,7 +120,7 @@ async fn a_computer_already_signed_in_keeps_its_key_and_uses_it() {
 async fn a_sign_in_is_asked_for_once_and_finished_by_a_later_run() {
     let pending = Some("authorization_pending");
     let (outputs, asked, kept) =
-        login_again(StatusCode::UNAUTHORIZED, &[pending, pending, None]).await;
+        login_again("login", StatusCode::UNAUTHORIZED, &[pending, pending, None]).await;
     for output in &outputs {
         assert!(
             output.status.success(),
@@ -135,8 +138,12 @@ async fn a_sign_in_is_asked_for_once_and_finished_by_a_later_run() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_expired_sign_in_is_asked_for_again_under_its_name() {
-    let (outputs, asked, kept) =
-        login_again(StatusCode::UNAUTHORIZED, &[None, Some("expired_token")]).await;
+    let (outputs, asked, kept) = login_again(
+        "login",
+        StatusCode::UNAUTHORIZED,
+        &[None, Some("expired_token")],
+    )
+    .await;
     assert!(outputs[1].status.success());
     assert_eq!(asked, vec![json!({"client_name":"grok-bot"}); 2]);
     assert!(kept.pending.contains_key("cloud"));
@@ -144,9 +151,38 @@ async fn an_expired_sign_in_is_asked_for_again_under_its_name() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_declined_sign_in_fails_and_is_forgotten() {
-    let (outputs, asked, kept) =
-        login_again(StatusCode::UNAUTHORIZED, &[None, Some("access_denied")]).await;
+    let (outputs, asked, kept) = login_again(
+        "login",
+        StatusCode::UNAUTHORIZED,
+        &[None, Some("access_denied")],
+    )
+    .await;
     assert!(!outputs[1].status.success());
     assert_eq!(asked.len(), 1);
     assert!(kept.pending.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn status_fails_until_a_sign_in_is_approved_and_then_keeps_its_key() {
+    let pending = Some("authorization_pending");
+    let (outputs, asked, kept) =
+        login_again("status", StatusCode::UNAUTHORIZED, &[None, pending]).await;
+    assert!(!outputs[1].status.success());
+    assert_eq!(asked.len(), 1);
+    assert!(kept.pending.contains_key("cloud"));
+    let (_, asked, kept) =
+        login_again("status", StatusCode::UNAUTHORIZED, &[None, pending, None]).await;
+    assert_eq!(asked.len(), 1);
+    assert_eq!(kept.contexts["cloud"].token.as_deref(), Some("ck_new"));
+    assert!(kept.pending.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn status_forgets_a_sign_in_that_expired_or_was_declined() {
+    for refused in ["expired_token", "access_denied"] {
+        let (outputs, _, kept) =
+            login_again("status", StatusCode::UNAUTHORIZED, &[None, Some(refused)]).await;
+        assert!(!outputs[1].status.success());
+        assert!(kept.pending.is_empty());
+    }
 }

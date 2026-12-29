@@ -49,14 +49,7 @@ pub fn run(host: &str, key: Option<&str>) -> Result<()> {
     let mut key = key.map_or_else(computer, str::to_owned);
     if let Some(kept) = kept {
         match poll(&client, &kept.asked)? {
-            Answer::Signed(signed) => {
-                let signed_client = client.token(&signed.token);
-                keep(host, signed)?;
-                if let Ok(Status::ApiKey { key }) = runtime::wait(signed_client.auth_status()) {
-                    eprintln!("this computer's key is named {:?}", key.label);
-                }
-                return Ok(());
-            }
+            Answer::Signed(signed) => return keep(host, signed),
             Answer::Pending => {
                 eprintln!("nobody has approved this sign-in yet");
                 hand_over(&kept);
@@ -67,8 +60,7 @@ pub fn run(host: &str, key: Option<&str>) -> Result<()> {
                 key = kept.key;
             }
             Answer::Declined => {
-                contexts.pending.remove(CONTEXT);
-                contexts.save()?;
+                forget(&mut contexts)?;
                 bail!(DECLINED);
             }
         }
@@ -84,6 +76,36 @@ pub fn run(host: &str, key: Option<&str>) -> Result<()> {
     contexts.save()?;
     hand_over(&pending);
     Ok(())
+}
+
+/// Keep the key of a sign-in a person has approved since [`run`] asked for it, and
+/// fail while there is one nobody has.
+pub fn finish() -> Result<()> {
+    let mut contexts = Contexts::load()?;
+    let Some(kept) = contexts.pending.get(CONTEXT).cloned() else {
+        return Ok(());
+    };
+    match poll(&Client::new(&kept.host), &kept.asked)? {
+        Answer::Signed(signed) => keep(&kept.host, signed),
+        Answer::Pending => bail!(
+            "nobody has approved this sign-in yet: {}\n{}",
+            kept.asked.verification_uri_complete,
+            kept.invitation()
+        ),
+        Answer::Expired => {
+            forget(&mut contexts)?;
+            bail!("the sign-in link expired; run `crab auth login` for a new one")
+        }
+        Answer::Declined => {
+            forget(&mut contexts)?;
+            bail!(DECLINED)
+        }
+    }
+}
+
+fn forget(contexts: &mut Contexts) -> Result<()> {
+    contexts.pending.remove(CONTEXT);
+    contexts.save()
 }
 
 fn poll(client: &Client, asked: &DeviceAuthorization) -> Result<Answer> {
@@ -102,21 +124,21 @@ fn poll(client: &Client, asked: &DeviceAuthorization) -> Result<Answer> {
     }
 }
 
-fn show(asked: &DeviceAuthorization, minutes: i64) {
-    eprintln!(
-        "sign crab in: open the link, or enter {} at {}, within {minutes} minutes",
-        asked.user_code, asked.verification_uri,
-    );
+impl Pending {
+    fn invitation(&self) -> String {
+        format!(
+            "open the link, or enter {} at {}, within {} minutes",
+            self.asked.user_code,
+            self.asked.verification_uri,
+            (self.expires_at - now() + 59) / 60
+        )
+    }
 }
 
 fn hand_over(pending: &Pending) {
-    show(&pending.asked, (pending.expires_at - now() + 59) / 60);
+    eprintln!("sign crab in: {}", pending.invitation());
     println!("{}", pending.asked.verification_uri_complete);
-    let mut finish = String::from("crab auth login");
-    if pending.host != CLOUD {
-        finish.push_str(&format!(" {}", pending.host));
-    }
-    eprintln!("once they approve, finish with `{finish}`");
+    eprintln!("once they approve, finish with `crab auth status`");
 }
 
 fn now() -> i64 {
@@ -180,7 +202,7 @@ fn keep(host: &str, signed: DeviceToken) -> Result<()> {
         CONTEXT,
         Context {
             host: host.to_owned(),
-            token: Some(token),
+            token: Some(token.clone()),
             account_id: Some(id),
             owner: Some(Owner::User(who.clone())),
         },
@@ -189,5 +211,9 @@ fn keep(host: &str, signed: DeviceToken) -> Result<()> {
     contexts.current = Some(CONTEXT.to_owned());
     contexts.save()?;
     eprintln!("signed in as {who} on {host}, as context {CONTEXT}");
+    if let Ok(Status::ApiKey { key }) = runtime::wait(Client::new(host).token(&token).auth_status())
+    {
+        eprintln!("this computer's key is named {:?}", key.label);
+    }
     Ok(())
 }
