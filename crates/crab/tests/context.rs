@@ -1,6 +1,18 @@
-use crabtalk::context::{CONFIG, Context, Contexts, NODE, ORG, TOKEN, USER};
+use axum::{
+    Json, Router,
+    extract::Path,
+    http::StatusCode,
+    routing::{get, post},
+};
+use crabtalk::context::{CONFIG, Context, Contexts, HOST, NODE, TOKEN};
 use crabtalk_sdk::client::Owner;
-use std::collections::HashMap;
+use serde_json::json;
+use std::{
+    collections::HashMap,
+    path::Path as FilePath,
+    process::{Command, Output},
+};
+use tokio::{net::TcpListener, task};
 
 fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
     let map: HashMap<String, String> = pairs
@@ -26,24 +38,9 @@ fn named() -> Contexts {
 }
 
 #[test]
-fn a_token_in_the_environment_is_the_context_in_use() {
-    let context = named()
-        .get_from(None, env(&[(TOKEN, "ck_ci"), (ORG, "acme")]))
-        .unwrap();
-    assert_eq!(context.host, "https://api.crabtalk.ai");
-    assert_eq!(context.token.as_deref(), Some("ck_ci"));
-    assert!(matches!(context.owner, Some(Owner::Org(org)) if org == "acme"));
-
-    let user = named()
-        .get_from(None, env(&[(TOKEN, "ck_ci"), (USER, "ada")]))
-        .unwrap();
-    assert!(matches!(user.owner, Some(Owner::User(handle)) if handle == "ada"));
-}
-
-#[test]
 fn a_named_context_wins_over_the_environment() {
     let context = named()
-        .get_from(Some("staging"), env(&[(TOKEN, "ck_ci"), (ORG, "acme")]))
+        .get_from(Some("staging"), env(&[(TOKEN, "ck_ci")]))
         .unwrap();
     assert_eq!(context.host, "https://staging.example");
     assert_eq!(context.token.as_deref(), Some("ck_staging"));
@@ -63,7 +60,7 @@ fn a_chosen_local_node_wins_over_the_environment() {
     );
     for local in [NODE, "lab"] {
         contexts.current = Some(local.into());
-        let vars = || env(&[(TOKEN, "ck_ci"), (ORG, "acme")]);
+        let vars = || env(&[(TOKEN, "ck_ci")]);
         assert_eq!(contexts.chosen_from(None, vars()), Some(local));
         let context = contexts.get_from(None, vars()).unwrap();
         assert!(context.owner.is_none() && context.token.is_none());
@@ -73,16 +70,9 @@ fn a_chosen_local_node_wins_over_the_environment() {
 #[test]
 fn with_nothing_chosen_a_token_is_the_context_in_use() {
     let contexts = Contexts::default();
-    let vars = || env(&[(TOKEN, "ck_ci"), (ORG, "acme")]);
+    let vars = || env(&[(TOKEN, "ck_ci")]);
     assert_eq!(contexts.chosen_from(None, vars()), None);
-    let context = contexts.get_from(None, vars()).unwrap();
-    assert_eq!(context.token.as_deref(), Some("ck_ci"));
     assert_eq!(contexts.chosen_from(None, env(&[])), Some(NODE));
-}
-
-#[test]
-fn a_token_without_an_account_is_refused() {
-    assert!(named().get_from(None, env(&[(TOKEN, "ck_ci")])).is_err());
 }
 
 #[test]
@@ -137,20 +127,115 @@ fn the_built_in_context_cannot_be_added_renamed_or_removed() {
     assert!(contexts.remove(NODE).is_err());
 }
 
-#[cfg(unix)]
-#[test]
-fn the_contexts_file_is_readable_by_its_owner_alone() {
-    use std::{os::unix::fs::PermissionsExt, process::Command};
+async fn cloud() -> String {
+    let app = Router::new()
+        .route(
+            "/auth/status",
+            get(|| async {
+                Json(json!({"kind":"api_key","key":{
+                    "id":"key-1","label":"ci","owner_id":"u_ada","scope":[],
+                    "expires_at":null,"budget":0,"spent":0,"services":[]
+                }}))
+            }),
+        )
+        .route(
+            "/users/u_ada",
+            get(|| async {
+                Json(json!({
+                    "id":"u_ada","handle":"ada","name":"Ada","avatar":null,
+                    "bio":null,"links":[],"type":"user","created_at":0
+                }))
+            }),
+        )
+        .route(
+            "/services/{owner}",
+            get(|Path(owner): Path<String>| async move {
+                match owner.as_str() {
+                    "ada" | "acme" => (StatusCode::OK, Json(json!([]))),
+                    _ => (
+                        StatusCode::NOT_FOUND,
+                        Json(json!({"error":"no such account"})),
+                    ),
+                }
+            }),
+        )
+        .route(
+            "/services/{owner}/{name}/stop",
+            post(|Path((owner, _)): Path<(String, String)>| async move {
+                match owner.as_str() {
+                    "acme" => StatusCode::NO_CONTENT,
+                    _ => StatusCode::NOT_FOUND,
+                }
+            }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let host = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    host
+}
+
+async fn crab(home: &FilePath, dir: &FilePath, args: &[&str], token: Option<&str>) -> Output {
+    let mut crab = Command::new(env!("CARGO_BIN_EXE_crab"));
+    crab.args(args)
+        .current_dir(dir)
+        .env(CONFIG, home)
+        .env_remove(HOST)
+        .env_remove(TOKEN);
+    if let Some(host) = token {
+        crab.env(HOST, host).env(TOKEN, "ck_ci");
+    }
+    task::spawn_blocking(move || crab.output().unwrap())
+        .await
+        .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_context_added_with_a_key_acts_for_the_person_whose_key_it_is() {
+    let host = cloud().await;
     let home = tempfile::tempdir().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_crab"))
-        .args(["context", "add", "cloud", "https://cloud.example"])
-        .args(["--token", "ck_secret", "--user", "alice"])
-        .env(CONFIG, home.path())
-        .env_remove(TOKEN)
-        .output()
-        .unwrap();
-    assert!(output.status.success());
+    let args = ["context", "add", "cloud", &host, "--token", "ck_secret"];
+    let output = crab(home.path(), home.path(), &args, None).await;
+    assert!(output.status.success(), "{output:?}");
     let file = home.path().join("contexts.toml");
-    let mode = std::fs::metadata(file).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o600);
+    let kept: Contexts = toml::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let kept = &kept.contexts["cloud"];
+    assert!(matches!(&kept.owner, Some(Owner::User(handle)) if handle == "ada"));
+    assert_eq!(kept.account_id.as_deref(), Some("u_ada"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(file).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_token_in_the_environment_needs_nothing_beside_it() {
+    let host = cloud().await;
+    let home = tempfile::tempdir().unwrap();
+    for (args, found) in [
+        (vec!["ls"], true),
+        (vec!["ls", "acme"], true),
+        (vec!["ls", "missing"], false),
+    ] {
+        let output = crab(home.path(), home.path(), &args, Some(&host)).await;
+        assert_eq!(output.status.success(), found, "{args:?}: {output:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_names_the_account_its_service_is_stopped_and_deleted_in() {
+    let host = cloud().await;
+    let home = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("crab.toml"),
+        "[image]\nname = \"acme/notes:1.0.0\"\n",
+    )
+    .unwrap();
+    let output = crab(home.path(), dir.path(), &["stop"], Some(&host)).await;
+    assert!(output.status.success(), "{output:?}");
+    let refused = crab(home.path(), dir.path(), &["rm", "--yes"], Some(&host)).await;
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("acme/notes"));
 }

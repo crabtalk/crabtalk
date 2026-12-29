@@ -19,7 +19,7 @@ mod source;
 /// Fetches the feed and stores each item new to it
 ///
 /// Fetches the feed and stores each item new to it.
-#[tool(cron, access = "internal")]
+#[tool(cron, access = "private")]
 pub fn tick() -> Result<()> {
     lake::tick::<Rss>()
 }

@@ -360,7 +360,7 @@ impl Service {
 
     /// Whether `tool` is in its IDL; the tools that are not are its runtime's.
     pub fn listed(&self, tool: &ToolSpec) -> bool {
-        tool.public || self.manifest.remix
+        !tool.hosted() || self.manifest.remix
     }
 
     /// Its IDL, deployed as `name`: the JSON a host serves for it.

@@ -14,12 +14,13 @@ use axum::{
     response::Response,
     routing::{get, post, put},
 };
-use berm_api::{Deployed, Service as Wire, digest, host};
+use berm_api::{Deployed, digest, host};
 use berm_host::{Denied, Named, deny};
 use crabtalk_sdk::{
     client::LOCAL,
     services::service::{
-        DeployRequest, DeployResult, DeploySetRequest, Secret, SetSecret, Upload, UploadRequest,
+        DeployRequest, DeployResult, DeploySetRequest, Owned, Secret, SetSecret, Status, Upload,
+        UploadRequest,
     },
 };
 use rmcp::transport::{
@@ -69,7 +70,7 @@ impl Node {
             .merge(secret_resources::router())
             .route("/images/{owner}/{name}", get(stored_image).put(bind_image))
             .route(HEALTH, get(|| async { StatusCode::NO_CONTENT }))
-            .route(&format!("/users/{LOCAL}/services"), get(list))
+            .route(&format!("/services/{LOCAL}"), get(list))
             .route(
                 &format!("/users/{LOCAL}/services/deploys"),
                 post(deploy_set),
@@ -106,8 +107,25 @@ async fn caller(mut request: Request, next: Next) -> Result<Response, Denied> {
     Ok(next.run(request).await)
 }
 
-async fn list(State(node): State<Arc<Node>>) -> Json<Vec<Wire>> {
-    Json(node.list().iter().map(|one| one.idl(&one.name)).collect())
+async fn list(State(node): State<Arc<Node>>) -> Result<Json<Vec<Owned>>, Denied> {
+    let mut listings = node.host.listings("").await?;
+    listings.sort_by(|a, b| a.service.name.cmp(&b.service.name));
+    Ok(Json(
+        listings
+            .into_iter()
+            .map(|listing| Owned {
+                service: listing.service,
+                private: false,
+                served: listing.served,
+                project: listing.project,
+                reference: listing.reference,
+                status: match listing.stopped {
+                    true => Status::Stopped,
+                    false => Status::Running,
+                },
+            })
+            .collect(),
+    ))
 }
 
 /// Deploy under `name` the image uploaded through

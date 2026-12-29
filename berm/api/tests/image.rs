@@ -301,7 +301,7 @@ fn abi_declarations_supply_access_price_title_catalog_and_budget() {
     let abi = record.to_string() + &tool("b", "demo");
     let manifest = Manifest::try_from(&*image(&abi, Some(&service()), &[])).unwrap();
     let a = &manifest.tools[0];
-    assert_eq!(a.access(), Some(Access::Anonymous));
+    assert_eq!(a.access(), Access::Anonymous);
     assert_eq!(a.price, Some(2000));
     assert_eq!(
         a.prompts,
@@ -315,7 +315,7 @@ fn abi_declarations_supply_access_price_title_catalog_and_budget() {
     assert_eq!(a.title.as_deref(), Some("Search the web"));
     assert_eq!(a.catalog.as_deref(), Some("web.search"));
     assert_eq!(a.budget.unwrap().written, Some(10));
-    assert_eq!(manifest.tools[1].access(), None);
+    assert_eq!(manifest.tools[1].access(), Access::Private);
     assert_eq!(manifest.tools[1].budget, None);
 }
 
@@ -323,7 +323,7 @@ fn abi_declarations_supply_access_price_title_catalog_and_budget() {
 fn a_cron_tool_given_public_access_is_refused() {
     let public_cron = cron("tick").replace("internal", "public");
     let error = Manifest::try_from(&*image(&public_cron, Some(&service()), &[])).unwrap_err();
-    assert!(format!("{error:#}").contains("must be internal"), "{error}");
+    assert!(format!("{error:#}").contains("must be private"), "{error}");
 }
 
 #[test]
@@ -331,7 +331,7 @@ fn invalid_compiled_declarations_are_refused() {
     for fields in [
         serde_json::json!({"title":"Ends in a period."}),
         serde_json::json!({"title":"x".repeat(61)}),
-        serde_json::json!({"access":"internal","price":100}),
+        serde_json::json!({"access":"private","price":100}),
         serde_json::json!({"price":1}),
         serde_json::json!({"budget":{"cpu":0}}),
         serde_json::json!({"idempotency_ms":0}),
@@ -357,8 +357,19 @@ fn a_public_tool_whose_parameters_do_not_compile_is_refused_at_deploy_and_loads(
     assert!(Manifest::try_from(bytes.as_slice()).is_err());
     assert!(Manifest::accepted(bytes.as_slice()).unwrap().tools[0].public);
 
-    record["tool"]["access"] = "internal".into();
+    record["tool"]["cron"] = true.into();
+    record["tool"]["access"] = "private".into();
     assert!(Manifest::try_from(&*image(&record.to_string(), Some(&service()), &[])).is_ok());
+}
+
+#[test]
+fn a_tool_an_older_image_declares_internal_is_private() {
+    let mut record: Value = serde_json::from_str(&tool("a", "demo")).unwrap();
+    record["tool"]["access"] = "internal".into();
+    let bytes = image(&record.to_string(), Some(&service()), &[]);
+    for manifest in [Manifest::try_from(&*bytes), Manifest::accepted(&*bytes)] {
+        assert_eq!(manifest.unwrap().tools[0].access(), Access::Private);
+    }
 }
 
 #[test]

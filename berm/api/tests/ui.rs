@@ -255,8 +255,6 @@ fn a_deploy_refuses_pages_and_tools_that_do_not_name_each_other() {
         (vec![tool("list", "public", Some("inbox"))], &[][..]),
         // A page no tool names.
         (vec![tool("list", "public", None)], &inbox[..]),
-        // An internal tool naming a page.
-        (vec![tool("list", "internal", Some("inbox"))], &inbox[..]),
         // A page name no file can carry.
         (vec![tool("list", "public", Some("In box"))], &inbox[..]),
     ] {
@@ -268,7 +266,7 @@ fn a_deploy_refuses_pages_and_tools_that_do_not_name_each_other() {
 }
 
 #[test]
-fn an_entrypoint_is_a_public_query_naming_a_page_that_needs_no_argument() {
+fn an_entrypoint_is_a_query_naming_a_page_that_needs_no_argument() {
     let spec = |extra: Value| -> ToolSpec {
         let mut tool = json!({"name": "inbox", "description": "d", "public": true, "query": true, "ui": "inbox", "parameters": {"type": "object", "properties": {"limit": {"type": "integer"}}}});
         tool.as_object_mut()
@@ -281,7 +279,6 @@ fn an_entrypoint_is_a_public_query_naming_a_page_that_needs_no_argument() {
     for not in [
         json!({"ui": null}),
         json!({"query": false}),
-        json!({"public": false}),
         json!({"parameters": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}}),
     ] {
         assert!(!spec(not.clone()).entrypoint(), "{not}");
@@ -320,7 +317,7 @@ fn crab_d_ts_declares_each_callable_tool_and_every_titled_schema() {
         },
         {"name": "archive", "description": "d", "public": true, "parameters": {"type": "object"}},
         {"name": "lookup", "description": "d", "public": true, "parameters": {"type": "object"}, "returns": {"anyOf": [{"type": "string"}, {"type": "integer"}]}},
-        {"name": "sweep", "description": "d", "parameters": {"type": "object"}, "returns": {"type": "object", "title": "Hidden", "properties": {}}},
+        {"name": "sweep", "description": "d", "cron": true, "parameters": {"type": "object"}, "returns": {"type": "object", "title": "Hidden", "properties": {}}},
         {"name": "events", "description": "d", "public": true, "socket": true, "parameters": {"type": "object"}},
     ]))
     .unwrap();

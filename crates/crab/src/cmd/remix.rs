@@ -1,8 +1,8 @@
 //! `crab remix` — another account's service as your own: its code, your text
 //! and settings.
 
-use crate::{cmd::node, deployment, runtime};
-use anyhow::{Context, Result, bail, ensure};
+use crate::{cmd::node, context::Context, deployment, runtime};
+use anyhow::{Context as _, Result, bail, ensure};
 use berm_api::{
     Manifest, digest,
     project::SKILLS,
@@ -73,10 +73,10 @@ struct Storage {
 }
 
 impl Remix {
-    pub fn run(&self, client: &Client, cloud: &Client, yes: bool) -> Result<()> {
+    pub fn run(&self, context: Context, cloud: &Client, yes: bool) -> Result<()> {
         match &self.image {
-            Some(image) => self.write(client, cloud, image),
-            None => deploy(client, cloud, Path::new("."), yes),
+            Some(image) => self.write(&Client::from(context), cloud, image),
+            None => deploy(context, cloud, Path::new("."), yes),
         }
     }
 
@@ -135,29 +135,27 @@ impl Remix {
     }
 }
 
-/// Deploy the remix the folder `dir` holds, through deploy approval.
-fn deploy(client: &Client, cloud: &Client, dir: &Path, yes: bool) -> Result<()> {
+/// Deploy the remix the folder `dir` holds, through deploy approval; on Cloud,
+/// to the account its name names.
+fn deploy(context: Context, cloud: &Client, dir: &Path, yes: bool) -> Result<()> {
     let path = dir.join(FILE);
     let file: File =
         toml::from_str(&fs::read_to_string(&path).with_context(|| {
             format!("no {FILE} here; write one with `crab remix <owner/name>`")
         })?)
         .with_context(|| format!("reading {}", path.display()))?;
+    let named = file.remix.name.split_once('/');
+    let name = named.map_or(file.remix.name.as_str(), |(_, name)| name);
+    let client = match (&context.owner, named) {
+        (Some(_), Some((owner, _))) => Client::from(context.clone()).owner(context.account(owner)),
+        (Some(_), None) => bail!("name a remix on Cloud as owner/name"),
+        (None, _) => Client::from(context),
+    };
+    let client = &client;
+    let name = name.to_owned();
     let at: Reference = file.remix.base.parse()?;
     let image = published(client, cloud, &at)?;
     let base = &image.manifest;
-    let name = match (&client.owner, file.remix.name.split_once('/')) {
-        (Some(owner), Some((named, name))) => {
-            ensure!(
-                named == owner.name(),
-                "{FILE} names {named}; this context deploys as {}",
-                owner.name()
-            );
-            name.to_owned()
-        }
-        (Some(_), None) => bail!("name a remix on Cloud as owner/name"),
-        (None, named) => named.map_or(file.remix.name.clone(), |(_, name)| name.to_owned()),
-    };
     let mut vars = BTreeMap::new();
     for (var, declared) in &base.deps.vars {
         match file.vars.get(var).filter(|value| !value.is_empty()) {

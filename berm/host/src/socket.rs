@@ -99,11 +99,12 @@ impl<E: Env> Host<E> {
         headers: HeaderMap,
     ) -> Result<Socket, Denied> {
         let deployed = self.deployed(service)?;
+        let standing = Caller::standing(caller.as_ref(), host::split(service).0);
         let Some(spec) = deployed
             .manifest
             .tools
             .iter()
-            .find(|spec| spec.name == tool && spec.public && spec.socket)
+            .find(|spec| spec.name == tool && spec.visible_to(standing) && spec.socket)
         else {
             return Err(deny(
                 StatusCode::NOT_FOUND,

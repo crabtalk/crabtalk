@@ -19,7 +19,7 @@ For CLI refusals that name an explanation code, use `crab-debug`.
 
 ## Signing in
 
-Sign in with `crab auth login`. The key belongs to the computer and every agent on it shares it: when the computer is already signed in, the command says so and makes no new key. On a machine of your own, add `--key-name <your name>`, such as `grok-bot`, so the person can tell which key it is. The command prints a link and code that last 30 minutes, and exits. The person reviews the key's name, account, permissions and daily budget and approves a dedicated key; then run `crab auth login` again to finish. Before they approve, it prints the same link; after it expired, a new one. They can also enter the code at `crabtalk.ai/device` and later manage the key under Computers and API keys on their Account page. The key works in every account the person belongs to, within their role there.
+Sign in with `crab auth login`. The key belongs to the computer and every agent on it shares it: when the computer is already signed in, the command says so and makes no new key. On a machine of your own, add `--key-name <your name>`, such as `grok-bot`, so the person can tell which key it is. The command prints a link and code that last 30 minutes, and exits. The person reviews the key's name, account, permissions and daily budget and approves a dedicated key; then run `crab auth status` to finish. Before they approve, it fails and prints the same link; after the link expired, run `crab auth login` for a new one. They can also enter the code at `crabtalk.ai/device` and later manage the key under Computers and API keys on their Account page. The key works in every account the person belongs to, within their role there.
 
 ## Plans and credit
 
@@ -30,11 +30,11 @@ Sign in with `crab auth login`. The key belongs to the computer and every agent 
 
 ## Deploying
 
-- `crab deploy [dir]` builds and deploys your own source, leaving out services whose `crab.toml` sets `deploy = false` unless their own directory or `-p` names them. Repeat `-p <name>` to select workspace services. On Cloud each service deploys into the account its `[image] name` names, whatever account the context selects; `--org` is refused, and one deploy's services must name one account. The approval link lasts 15 minutes and a newer deploy of the same service replaces it.
+- `crab deploy [dir]` builds and deploys your own source, leaving out services whose `crab.toml` sets `deploy = false` unless their own directory or `-p` names them. Repeat `-p <name>` to select workspace services. On Cloud each service deploys into the account its `[image] name` names, whatever account the context signs in as, and one deploy's services must name one account. The approval link lasts 15 minutes and a newer deploy of the same service replaces it.
 - `crab deploy --yes` goes live at once when the key holds `deployments:write`, and prints the approval link when it doesn't; use it only when the person asked you to deploy without their review. When asking through the API, the deploy request's `context` is one short sentence describing the change, at most 160 characters.
 - For pending approvals and recorded outcomes, use `crab-debug`.
 - When redeploying a remix on Cloud, the host keeps a compatible existing storage reservation. A source redeploy sends the reservation from its build. See `crab-build` for storage sizing and tool budgets.
-- `crab stop <service>` and `crab start <service>` stop and serve a service, keeping its data; `crab rm <service>` deletes it and its data permanently; a new service under the same name starts empty, and callers keep their own caller storage. It asks first, and refuses without a terminal unless given `--yes`: pass `--yes` only when the person asked to delete it. On Cloud it takes a key with `services:write`. Stop only when the person asks.
+- `crab stop <service>` and `crab start <service>`, with `owner/name` for another account's service or no name in the service's folder, stop and serve a service, keeping its data; `crab rm <service>` deletes it and its data permanently; a new service under the same name starts empty, and callers keep their own caller storage. It asks first, and refuses without a terminal unless given `--yes`: pass `--yes`, with the service named, only when the person asked to delete it. On Cloud it takes a key with `services:write`. Stop only when the person asks.
 
 ## Marketplaces
 

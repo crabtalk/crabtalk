@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+plugin=$(cd "${1:?usage: scripts/plugins <folder holding a branch of crabtalk/plugins>}" && pwd)
+cd "$(dirname "$0")/.."
+
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+
+for skill in skills/*/; do
+  name=$(basename "$skill")
+  if ! grep -qx "name: $name" "$skill/SKILL.md"; then
+    echo "skills/$name/SKILL.md doesn't name itself $name" >&2
+    exit 1
+  fi
+done
+
+manifest=$(echo "$plugin"/.*-plugin/plugin.json)
+updated=$(jq --arg version "$version" '.version = $version' "$manifest")
+echo "$updated" > "$manifest"
+
+if [ -d "$plugin/skills" ]; then
+  rm -rf "$plugin/skills"
+  cp -R skills "$plugin/skills"
+  if [ ! -d "$plugin/.codex-plugin" ]; then rm -r "$plugin"/skills/*/agents; fi
+fi
+
+check() {
+  if command -v "$1" > /dev/null; then "$@"; else echo "$1 isn't installed: its check was skipped"; fi
+}
+case "$manifest" in
+  */.claude-plugin/*) check claude plugin validate --strict --profile directory "$plugin" ;;
+  */.antigravity-plugin/*) check agy plugin validate --strict "$plugin" ;;
+  */.cursor-plugin/*) check grok plugin validate "$plugin" ;;
+  */.codex-plugin/*) jq empty "$plugin/.mcp.json" ;;
+esac
+
+echo "Updated $plugin to $version"

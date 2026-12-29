@@ -1,4 +1,4 @@
 interface:
   display_name: "CrabTalk"
-  short_description: "the cloud for headless companies"
+  short_description: "make and use MCP Apps your AIs share"
   default_prompt: "Use $crab to find CrabTalk services that can help with my task."

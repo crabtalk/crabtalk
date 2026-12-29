@@ -62,7 +62,7 @@ impl Image {
                 let _ = writeln!(out, "# {tool} = {}", quote(cron));
             }
         }
-        for tool in base.tools.iter().filter(|tool| tool.public) {
+        for tool in base.tools.iter().filter(|tool| !tool.hosted()) {
             commented_tool(&mut out, tool, &quote);
         }
         out

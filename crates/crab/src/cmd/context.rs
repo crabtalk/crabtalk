@@ -4,26 +4,14 @@ use crate::{
     context::{Context, Contexts},
     terminal,
 };
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Context as _, Result};
 use crabtalk_sdk::client::Owner;
 use serde::Serialize;
 use std::io::Read;
 
-/// Name `host` as `name`: a local node, or with a key and `org` or `user`, Cloud.
-/// The key is `token`, or read from stdin when `token_stdin`.
-pub fn add(
-    name: &str,
-    host: &str,
-    token: Option<&str>,
-    token_stdin: bool,
-    org: Option<&str>,
-    user: Option<&str>,
-) -> Result<()> {
-    let owner = match (org, user) {
-        (Some(org), _) => Some(Owner::Org(org.to_owned())),
-        (_, Some(user)) => Some(Owner::User(user.to_owned())),
-        _ => None,
-    };
+/// Name `host` as `name`: a local node, or with a key, Cloud. The key is
+/// `token`, or read from stdin when `token_stdin`.
+pub fn add(name: &str, host: &str, token: Option<&str>, token_stdin: bool) -> Result<()> {
     let token = match token_stdin {
         true => {
             let mut token = String::new();
@@ -34,21 +22,24 @@ pub fn add(
         }
         false => token.map(str::to_owned),
     };
-    if owner.is_some() != token.is_some() {
-        bail!("a Cloud context takes both `--token` and `--org` or `--user`");
-    }
     let mut contexts = Contexts::load()?;
-    contexts.insert(
-        name,
-        Context {
+    let context = match token {
+        Some(token) => Context::signed(host.to_owned(), token)?,
+        None => Context {
             host: host.to_owned(),
-            token,
+            token: None,
             account_id: None,
-            owner,
+            owner: None,
         },
-    )?;
+    };
+    let who = context
+        .owner
+        .as_ref()
+        .map(|owner| format!(" as {}", owner.name()))
+        .unwrap_or_default();
+    contexts.insert(name, context)?;
     contexts.save()?;
-    eprintln!("added {name}");
+    eprintln!("added {name}{who}");
     Ok(())
 }
 

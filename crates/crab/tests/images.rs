@@ -150,15 +150,22 @@ async fn a_remix_folder_deploys_only_what_it_changes() {
         (StatusCode::OK,Json(value))
     }});
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let client = Client::new(format!("http://{}", listener.local_addr().unwrap()))
-        .owner(Owner::User("bob".into()));
+    let context = Context {
+        host: format!("http://{}", listener.local_addr().unwrap()),
+        token: None,
+        account_id: None,
+        owner: Some(Owner::User("bob".into())),
+    };
     let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let root = tempfile::tempdir().unwrap();
     let folder = root.path().join("weather");
     let remix = |args: Vec<String>, yes: bool| {
-        let client = client.clone();
+        let context = context.clone();
         let command = RemixCommand::parse_from(args).remix;
-        tokio::task::spawn_blocking(move || command.run(&client, &client, yes))
+        tokio::task::spawn_blocking(move || {
+            let cloud = Client::from(context.clone());
+            command.run(context, &cloud, yes)
+        })
     };
     let write = || {
         vec![
@@ -218,6 +225,19 @@ async fn a_remix_folder_deploys_only_what_it_changes() {
         .unwrap()
         .unwrap();
     assert_eq!(asked(), 3);
+    let file = std::fs::read_to_string("crab.remix.toml").unwrap();
+    std::fs::write(
+        "crab.remix.toml",
+        file.replace("bob/weather", "acme/weather"),
+    )
+    .unwrap();
+    remix(vec!["remix".to_owned()], false)
+        .await
+        .unwrap()
+        .unwrap();
+    let last = requests.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(last.1, "/requests");
+    assert_eq!(last.2["account"], "acme");
     let requests = requests.lock().unwrap();
     let (_, _, body) = requests
         .iter()

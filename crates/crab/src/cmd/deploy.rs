@@ -53,13 +53,7 @@ impl Deploy {
             Some(_) => {
                 let mut owners = BTreeSet::new();
                 for service in &selection.services {
-                    let Some(image) = &service.project.image else {
-                        bail!(
-                            "{}: a Cloud deploy goes to the account its [image] name names, as name = \"account/service\"",
-                            service.dir.display()
-                        );
-                    };
-                    owners.insert(image.name.owner.clone());
+                    owners.insert(service.account()?.to_owned());
                 }
                 if owners.len() > 1 {
                     bail!(

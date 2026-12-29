@@ -29,7 +29,7 @@ pub fn put(word: String) -> Result<()> {
 /// Inserts the `word` a webhook carries into `words`
 ///
 /// Inserts the `word` a webhook carries into `words`.
-#[tool(webhook, access = "internal")]
+#[tool(webhook, access = "private")]
 pub fn hook(word: String) -> Result<()> {
     let params = berm_lang::json::to(&[&word])?;
     berm_lang::sql("INSERT INTO words (word) VALUES (?)", &params)?;

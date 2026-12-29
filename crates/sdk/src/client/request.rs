@@ -45,8 +45,8 @@ impl Client {
         .await
     }
 
-    /// Ask a person to set the unset secrets of the account's service
-    /// `service`, or its credential `credential`, with `copy` the values its
+    /// Ask a person to set the unset secrets of `service`, `owner/name` or one of
+    /// the account's own by name alone, or its credential `credential`, with `copy` the values its
     /// credentials have them enter at the provider.
     pub async fn ask_secrets(
         &self,
@@ -55,8 +55,10 @@ impl Client {
         copy: BTreeMap<String, String>,
         context: &str,
     ) -> Result<Request, Error> {
+        let own = self.account()?.name();
+        let (account, service) = service.split_once('/').unwrap_or((own, service));
         self.ask(&CreateRequest::Secret {
-            account: self.account()?.name().to_owned(),
+            account: account.to_owned(),
             service: service.to_owned(),
             credential: credential.map(str::to_owned),
             resource: None,

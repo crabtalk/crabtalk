@@ -217,9 +217,7 @@ fn tools<'a>(
     let rows: Vec<[String; 7]> = tools
         .iter()
         .map(|tool| {
-            let access = tool
-                .access()
-                .map_or_else(|| "internal".to_owned(), |access| access.to_string());
+            let access = tool.access().to_string();
             let mut marks: Vec<String> = [
                 (tool.query, "query"),
                 (tool.cron, "cron"),
@@ -379,9 +377,10 @@ fn properties(schema: &Value) -> Vec<String> {
 
 /// Write `name`'s IDL to `{dir}/{name}.json`, for `declare_service!`.
 pub fn idl(client: &Client, name: &str, dir: &Path) -> Result<()> {
-    let service = runtime::wait(client.inspect(name))?;
+    let mut service = runtime::wait(client.inspect(name))?;
     fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     let path = dir.join(format!("{}.json", service.name));
+    service.tools.retain(|tool| tool.public);
     let mut idl = serde_json::to_value(&service)?;
     if let Some(owner) = name
         .split_once('/')

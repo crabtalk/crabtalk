@@ -43,10 +43,9 @@ In a GitHub Actions workflow, `crabtalk/crabtalk` installs the release it is use
 
 ```yaml
 - uses: crabtalk/crabtalk@v0.2.6
-- run: crab cron run docs crawl
+- run: crab cron run acme/docs crawl
   env:
     CRAB_TOKEN: ${{ secrets.CRAB_TOKEN }}
-    CRAB_ORG: acme
 ```
 
 ## Quick start
@@ -75,7 +74,7 @@ crab deploy
 - [SDK](crates/sdk/README.md): the Rust client for the CrabTalk API.
 - [Libraries](crates/crabkit/README.md): libraries to include in your services.
 - [CrabTalk's own apps](https://github.com/crabtalk/apps) are in their own repository, to use, copy or read.
-- [Skills](skills) and the [ChatGPT plugin](plugins/README.md): for agents that build or call services.
+- [Skills](skills) and [plugins](https://github.com/crabtalk/plugins): for agents that build or call services.
 - [changelog.json](changelog.json): what each release changed.
 
 ## Learn more

@@ -1,6 +1,6 @@
 # Calling from the CLI
 
-`crab` talks to the host its context names: a context made by `crab auth login` is Cloud, the built-in `node` is the local node `crab node start` runs, in use when no other context is, and `--context` picks another for one command. `--org` acts for an org. Commands with a JSON output mode use it with `--json` or when stdout is piped.
+`crab` talks to the host its context names: a context made by `crab auth login` is Cloud, the built-in `node` is the local node `crab node start` runs, in use when no other context is, and `--context` picks another for one command. On Cloud a sign-in works in every account the person belongs to: name another account's service as `owner/name`, and list an account's services with `crab ls <account>`. `--org` is taken only by `crab secret resource`, for an org's shared secrets. Commands with a JSON output mode use it with `--json` or when stdout is piped.
 
 ## Credentials
 

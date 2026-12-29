@@ -1,13 +1,13 @@
 //! Where `crab` sends its calls: a named host, and for Cloud, the token and
-//! the account it acts for. Kept in `~/.crab/contexts.toml`, or given by
-//! [`TOKEN`] and the variables beside it, as CI does. The context [`NODE`] is
+//! the person it belongs to. Kept in `~/.crab/contexts.toml`, or given by
+//! [`TOKEN`], as CI does. The context [`NODE`] is
 //! built in and never kept.
 
-use crate::{cmd::login, node};
+use crate::{cmd::login, node, runtime};
 use anyhow::{Context as _, Result, bail};
 use crabtalk_sdk::{
-    account::request::DeviceAuthorization,
-    client::{Client, Owner},
+    account::{auth::Status, request::DeviceAuthorization},
+    client::{Client, Error, Owner},
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, env, fs, io::Write, path::PathBuf};
@@ -23,14 +23,10 @@ const FILE: &str = "contexts.toml";
 /// The environment variable naming the directory in place of `~/.crab`.
 pub const CONFIG: &str = "CRAB_CONFIG";
 
-/// The environment variable holding a Cloud API key. Set, it and [`ORG`] or
-/// [`USER`] are the context in use, on [`HOST`] or [`login::CLOUD`], unless
-/// `--context` names another or a local node was chosen.
+/// The environment variable holding a Cloud API key. Set, it is the context in
+/// use, on [`HOST`] or [`login::CLOUD`], unless `--context` names another or a
+/// local node was chosen.
 pub const TOKEN: &str = "CRAB_TOKEN";
-/// The org a [`TOKEN`] context acts for, by handle or id.
-pub const ORG: &str = "CRAB_ORG";
-/// The person a [`TOKEN`] context acts for, by handle or id.
-pub const USER: &str = "CRAB_USER";
 /// The Cloud a [`TOKEN`] context talks to.
 pub const HOST: &str = "CRAB_HOST";
 
@@ -49,6 +45,29 @@ pub struct Context {
 }
 
 impl Context {
+    /// The Cloud context `token` opens on `host`, acting for the person whose
+    /// key it is.
+    pub fn signed(host: String, token: String) -> Result<Self> {
+        let client = Client::new(&host).token(&token);
+        let person = runtime::wait(async {
+            let id = match client.auth_status().await? {
+                Status::ApiKey { key } => key.owner_id,
+                Status::Session { account, .. } => account,
+                Status::Local { .. } => return Err(Error::Host("a local node takes no key")),
+            };
+            client.user(&id).await
+        })
+        .with_context(|| format!("cannot tell whose key this is on {host}"))?;
+        Ok(Self {
+            host,
+            token: Some(token),
+            owner: Some(Owner::User(
+                person.handle.unwrap_or_else(|| person.id.clone()),
+            )),
+            account_id: Some(person.id),
+        })
+    }
+
     /// The Cloud account `owner` names, a handle or id from an image name:
     /// this context's own account when it is that one, else an org.
     pub fn account(&self, owner: &str) -> Owner {
@@ -183,17 +202,8 @@ impl Contexts {
         var: impl Fn(&str) -> Option<String>,
     ) -> Result<Context> {
         let Some(name) = self.chosen_from(name, &var) else {
-            let owner = match (var(ORG), var(USER)) {
-                (Some(org), _) => Owner::Org(org),
-                (_, Some(user)) => Owner::User(user),
-                _ => bail!("{TOKEN} is set: set {ORG} or {USER} to the account it acts for"),
-            };
-            return Ok(Context {
-                host: var(HOST).unwrap_or_else(|| login::CLOUD.to_owned()),
-                token: var(TOKEN).map(|token| token.trim().to_owned()),
-                account_id: None,
-                owner: Some(owner),
-            });
+            let token = var(TOKEN).unwrap_or_default();
+            return Context::signed(host(&var), token.trim().to_owned());
         };
         if name == NODE {
             return Ok(Context {
@@ -212,6 +222,9 @@ impl Contexts {
     /// The Cloud that prices the calls of context `name`, or of the one in
     /// use, and explains error codes: [`Context::cloud`].
     pub fn cloud(&self, name: Option<&str>) -> Result<Client> {
+        if self.chosen(name).is_none() {
+            return Ok(Client::new(host(|key| env::var(key).ok())));
+        }
         Ok(self.get(name)?.cloud())
     }
 
@@ -243,6 +256,10 @@ impl Contexts {
         }
         Ok(())
     }
+}
+
+fn host(var: impl Fn(&str) -> Option<String>) -> String {
+    var(HOST).unwrap_or_else(|| login::CLOUD.to_owned())
 }
 
 /// Refuse `name` when it is the built-in context's.

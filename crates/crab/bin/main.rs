@@ -1,4 +1,4 @@
-use anyhow::{Result, bail};
+use anyhow::Result;
 use berm_api::project::UnknownKey;
 use berm_host::Denied;
 use clap::{
@@ -21,10 +21,6 @@ struct Args {
     /// The context to talk to, in place of the one in use.
     #[arg(long, global = true)]
     context: Option<String>,
-
-    /// Act for this org, by handle or id, in place of the context's account.
-    #[arg(long, global = true)]
-    org: Option<String>,
 
     /// Print JSON. On whenever stdout is not a terminal.
     #[arg(long, global = true)]
@@ -73,8 +69,12 @@ enum Command {
         #[arg(long, value_enum)]
         ui: Option<cmd::new::Ui>,
     },
-    /// List deployed services.
-    Ls,
+    /// List deployed services: yours, or those of a person or an org that you
+    /// may see.
+    Ls {
+        /// The account, by handle or id.
+        account: Option<String>,
+    },
     /// Caller storage, yours or the callers' of a service you operate, and a
     /// service's whole storage as a SQLite file.
     Storage {
@@ -124,7 +124,7 @@ enum Command {
         out: PathBuf,
     },
     /// Delete services permanently, with what they committed: those named,
-    /// or those `crab deploy` would deploy here.
+    /// or those `crab deploy` would deploy here, which it always asks about.
     Rm { names: Vec<String> },
     /// Print what a service emitted, oldest first.
     Logs {
@@ -213,8 +213,8 @@ enum Command {
 enum AuthCommand {
     /// Sign in to Cloud and keep the credential as a context.
     ///
-    /// Prints a link for a person to approve in their browser, and exits. Run it
-    /// again once they approve to finish. It makes a key for this computer,
+    /// Prints a link for a person to approve in their browser, and exits. Run
+    /// `crab auth status` once they approve to finish. It makes a key for this computer,
     /// which every agent on it shares, and does nothing when the computer is
     /// signed in already.
     Login {
@@ -225,14 +225,12 @@ enum AuthCommand {
         /// of its own gives its name.
         #[arg(long)]
         key_name: Option<String>,
-        /// The context to keep the credential as; another one signs in to a
-        /// second account.
-        #[arg(long, default_value = cmd::login::CONTEXT)]
-        name: String,
     },
     /// Forget the credential of the context in use, or of `--context`.
     Logout,
     /// Where `crab` connects, its credential access, and the account plan.
+    ///
+    /// Finishes a sign-in a person has approved, and fails while one waits.
     Status,
 }
 
@@ -298,6 +296,9 @@ enum DomainCommand {
 enum SecretCommand {
     /// Manage account-owned runtime secrets and service grants.
     Resource {
+        /// Use this org's secrets, by handle or id, in place of your own.
+        #[arg(long, global = true)]
+        org: Option<String>,
         #[command(subcommand)]
         action: SecretResourceCommand,
     },
@@ -578,8 +579,8 @@ enum OrgCommand {
 
 #[derive(Subcommand)]
 enum ContextCommand {
-    /// Name a host: a local node, or Cloud with a token and the account it acts
-    /// for (`--org`, or `--user`).
+    /// Name a host: a local node, or Cloud with an API key, acting for the
+    /// person whose key it is.
     Add {
         name: String,
         host: String,
@@ -589,9 +590,6 @@ enum ContextCommand {
         /// Read the key from stdin, keeping it out of the process arguments.
         #[arg(long)]
         token_stdin: bool,
-        /// A person, by handle or id.
-        #[arg(long)]
-        user: Option<String>,
     },
     /// Talk to `name` from now on.
     Use { name: String },
@@ -689,13 +687,7 @@ fn run(release: &mut Release) -> Result<ExitCode> {
         let contexts = Contexts::load()?;
         Ok::<_, anyhow::Error>(loaded.get_or_init(|| contexts))
     };
-    let client = || {
-        let client = Client::from(contexts()?.get(args.context.as_deref())?);
-        Ok::<_, anyhow::Error>(match &args.org {
-            Some(org) => client.owner(Owner::Org(org.clone())),
-            None => client,
-        })
-    };
+    let client = || Ok::<_, anyhow::Error>(Client::from(contexts()?.get(args.context.as_deref())?));
     // The Cloud whose rates price the context's calls.
     let image_cloud = || {
         let contexts = contexts()?;
@@ -707,13 +699,18 @@ fn run(release: &mut Release) -> Result<ExitCode> {
     let cloud = || contexts()?.cloud(args.context.as_deref());
 
     match &args.command {
-        Command::Auth(AuthCommand::Login {
-            host,
-            key_name,
-            name,
-        }) => cmd::login::run(name, host, key_name.as_deref())?,
+        Command::Auth(AuthCommand::Login { host, key_name }) => {
+            cmd::login::run(host, key_name.as_deref())?
+        }
         Command::Auth(AuthCommand::Logout) => cmd::logout::run(args.context.as_deref())?,
         Command::Auth(AuthCommand::Status) => {
+            if args
+                .context
+                .as_deref()
+                .is_none_or(|name| name == cmd::login::CONTEXT)
+            {
+                cmd::login::finish()?;
+            }
             cmd::status::run(&client()?, contexts()?, args.context.as_deref(), json)?
         }
         Command::Request {
@@ -733,30 +730,21 @@ fn run(release: &mut Release) -> Result<ExitCode> {
             host,
             token,
             token_stdin,
-            user,
-        }) => cmd::context::add(
-            name,
-            host,
-            token.as_deref(),
-            *token_stdin,
-            args.org.as_deref(),
-            user.as_deref(),
-        )?,
+        }) => cmd::context::add(name, host, token.as_deref(), *token_stdin)?,
         Command::Context(ContextCommand::Use { name }) => cmd::context::use_(name)?,
         Command::Context(ContextCommand::Ls) => cmd::context::ls(json)?,
         Command::Context(ContextCommand::Rename { old, new }) => cmd::context::rename(old, new)?,
         Command::Context(ContextCommand::Rm { name }) => cmd::context::rm(name)?,
         Command::New { name, ui } => cmd::new::run(name, *ui)?,
-        Command::Ls => cmd::ls::run(&client()?, json)?,
+        Command::Ls { account } => cmd::ls::run(&client()?, account.as_deref(), json)?,
         Command::Storage { action } => cmd::storage::run(&client()?, action.as_ref(), json, yes)?,
         Command::Build { dir } => cmd::build::run(dir)?,
-        Command::Deploy(deploy) => {
-            if args.org.is_some() {
-                bail!("a deploy goes to the account its [image] name names; drop --org");
-            }
-            deploy.run(contexts()?.get(args.context.as_deref())?, yes)?
-        }
-        Command::Remix(remix) => remix.run(&client()?, &image_cloud()?, yes)?,
+        Command::Deploy(deploy) => deploy.run(contexts()?.get(args.context.as_deref())?, yes)?,
+        Command::Remix(remix) => remix.run(
+            contexts()?.get(args.context.as_deref())?,
+            &image_cloud()?,
+            yes,
+        )?,
         Command::Start { names } => cmd::start::run(&client()?, names)?,
         Command::Stop { names } => cmd::stop::run(&client()?, names)?,
         Command::Inspect {
@@ -814,8 +802,11 @@ fn run(release: &mut Release) -> Result<ExitCode> {
         Command::Sunset { name, tool, on } => {
             cmd::sunset::run(&client()?, name, tool, on.as_deref())?
         }
-        Command::Secret(SecretCommand::Resource { action }) => {
-            let client = client()?;
+        Command::Secret(SecretCommand::Resource { org, action }) => {
+            let client = match org {
+                Some(org) => client()?.owner(Owner::Org(org.clone())),
+                None => client()?,
+            };
             match action {
                 SecretResourceCommand::Create { name } => {
                     cmd::secret::create_resource(&client, name)?

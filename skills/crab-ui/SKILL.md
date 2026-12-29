@@ -29,7 +29,7 @@ A page is the HTML a host that supports MCP Apps shows for a tool's result, in a
 
 ## Link tools to pages
 
-- `#[tool(access = "public", query, ui = "inbox")]` opens the page `inbox` with that tool's result. Several tools may name one page; a tool names at most one. A tool with `ui` is public and callable: not a socket, cron or webhook tool.
+- `#[tool(access = "public", query, ui = "inbox")]` opens the page `inbox` with that tool's result. Several tools may name one page; a tool names at most one. A tool with `ui` takes calls: it is not a socket, cron or webhook tool. A page only the owner opens belongs on a private tool, one without `access`.
 - Every `ui` names a page in `ui/dist`, and every page there is named by a tool's `ui`; `crab build` refuses otherwise and names the page.
 - A tool the page only calls, such as a save or a refresh, declares no `ui`.
 - A `query` tool with `ui` and no required argument is listed as an entry point: a host that supports entry points may offer the page for a person to open on their own.

@@ -47,13 +47,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: bundle and upload the CrabTalk plugin
-        run: |
-          python3 plugins/bundle.py
-          gh release upload "$GITHUB_REF_NAME" plugins/crabtalk.zip --repo "$GITHUB_REPOSITORY"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
   upload-assets:
     needs: create-release
     permissions:
@@ -99,3 +92,12 @@ jobs:
       - run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  plugins:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: gh workflow run update.yml --repo crabtalk/plugins -f version="$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ secrets.PLUGINS_TOKEN }}

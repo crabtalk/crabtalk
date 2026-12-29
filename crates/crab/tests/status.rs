@@ -28,7 +28,7 @@ async fn status_reads_its_own_credential_without_account_read_permissions() {
                 }),
             )
             .route(
-                "/orgs/selected/billing/usage",
+                "/users/configured-account/billing/usage",
                 get({
                     let reads = reads.clone();
                     move || {
@@ -67,7 +67,7 @@ owner = {{ user = "configured-account" }}
         let output = task::spawn_blocking(move || {
             Command::new(env!("CARGO_BIN_EXE_crab"))
                 .env("HOME", home)
-                .args(["--org", "selected", "auth", "status", "--json"])
+                .args(["auth", "status", "--json"])
                 .output()
                 .unwrap()
         })
@@ -80,7 +80,7 @@ owner = {{ user = "configured-account" }}
             String::from_utf8_lossy(&output.stderr)
         );
         let value: Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(value["account"], "selected");
+        assert_eq!(value["account"], "configured-account");
         assert_eq!(value["credential"], credential);
         assert!(value.get("plan").is_none());
         assert_eq!(
