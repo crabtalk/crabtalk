@@ -4,7 +4,7 @@
     "date": "2026-12-27",
     "summary": "crab auth login is the one way to sign in, and a deploy prints a link for a person to approve and exits; crab deploy --yes goes live at once when your key may deploy, and prints the same link when it may not.",
     "changed": [
-      "crab auth login makes this computer's key and exits after printing its link; run it again after the approval to finish. The --device and --name flags are removed, and --key-name works without --device",
+      "crab auth login makes this computer's key and exits after printing its link; run crab auth status after the approval to finish. The --device and --name flags are removed, and --key-name works without --device",
       "crab auth login no longer opens a personal session, so creating organizations and keys and setting spending limits are done on crabtalk.ai",
       "crab deploy and crab remix print the approval link and exit instead of waiting; crab request CODE --wait follows the deploy and prints how each service ended",
       "crab deploy --yes prints the approval link when the key lacks deployments:write, in place of failing",
