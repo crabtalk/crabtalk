@@ -52,7 +52,7 @@ Keep secret values out of chat and tool output. Read provisioning status by name
 
 ## Grants, prices and payouts
 
-- An owner grants a key access to another account's priced service. The key's budget for tool prices defaults to $5 per UTC day. Use any request link returned by a refusal, or ask in advance with `crab key ask --service <owner>/<name>`, `crab key ask --budget <usd>` or, for a permission, `crab key ask --scope <scope>`. Use the subcommand's `--context` to explain the request. After approval, retry the refused call if the user still wants it.
+- An owner grants a key access to another account's priced service. The key's budget for tool prices defaults to $5 per UTC day. Use any request link returned by a refusal, or ask in advance with `crab key ask --service <owner>/<name>`, `crab key ask --budget <usd>` or, for a permission, `crab key ask --scope <scope>`. Use `--for` to explain the request. After approval, retry the refused call if the user still wants it.
 
 - A deploy that sets prices is refused until the account has a payout account that can receive payouts, a US one. The account owner can start Stripe onboarding with `crab earnings connect`, which prints the URL and tries to open it in their browser. Deploy after Stripe enables payouts. `crab earnings` shows each month's revenue, cut, compute and net.
 - `crab sunset <service> <tool> <YYYY-MM-DD>` stops serving a deprecated tool from that UTC day; without a day it keeps serving it.

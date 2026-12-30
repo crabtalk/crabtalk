@@ -476,7 +476,7 @@ enum KeyCommand {
         budget: Option<u32>,
         /// What it is for, shown to them.
         #[arg(long, default_value = "")]
-        context: String,
+        r#for: String,
     },
     /// Let a key call another account's priced service, `{owner}/{name}`.
     Grant { id: String, service: String },
@@ -966,8 +966,8 @@ fn run(release: &mut Release) -> Result<ExitCode> {
                     scope,
                     services,
                     budget,
-                    context,
-                } => cmd::key::ask(&client, scope, services, *budget, context, json)?,
+                    r#for,
+                } => cmd::key::ask(&client, scope, services, *budget, r#for, json)?,
                 KeyCommand::Grant { id, service } => cmd::key::grant(&client, id, service)?,
                 KeyCommand::Ungrant { id, service } => cmd::key::ungrant(&client, id, service)?,
                 KeyCommand::Budget { id, usd } => cmd::key::budget(&client, id, *usd, json)?,
