@@ -40,11 +40,11 @@ let updated = neon.execute("UPDATE items SET done = true WHERE id = $1", &(42,))
 // Several statements in one transaction, in one request.
 let answers = neon.transaction(&[
     Statement::new("INSERT INTO items (title) VALUES ($1)", &("write docs",))?,
-    Statement::new("SELECT COUNT(*) FROM items", &[(); 0])?,
+    Statement::new("SELECT COUNT(*) FROM items", &())?,
 ])?;
 let counted = answers[1].rows::<(i64,)>()?;
 ```
 
-Parameters are a tuple bound to `$1`, `$2`, … in order, or `&[(); 0]` for none. A column decodes by its type: `bool` as a boolean, `int2`, `int4`, `int8` and `oid` as integers, `float4` and `float8` as numbers (a string when not finite), `json` and `jsonb` as their value, `NULL` as `None`, and every other type as its Postgres text.
+Parameters are a tuple bound to `$1`, `$2`, … in order, or `&()` for none. A column decodes by its type: `bool` as a boolean, `int2`, `int4`, `int8` and `oid` as integers, `float4` and `float8` as numbers (a string when not finite), `json` and `jsonb` as their value, `NULL` as `None`, and every other type as its Postgres text.
 
 A failure Neon answers fails the call with `Neon answered <status>: <message> (<SQLSTATE>)`.

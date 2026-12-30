@@ -1,6 +1,6 @@
 //! One parameterized statement, as Neon's endpoint reads it.
 
-use alloc::{format, string::String};
+use alloc::{format, string::String, vec::Vec};
 use berm_lang::{
     Result,
     serde::Serialize,
@@ -19,10 +19,13 @@ pub struct Statement {
 
 impl Statement {
     /// `query` with `params`, which must serialize as a JSON array: a tuple,
-    /// or `&[(); 0]` for none.
+    /// or `&()` for none.
     pub fn new(query: &str, params: &impl Serialize) -> Result<Self> {
-        let params = serde_json::to_value(params)
+        let mut params = serde_json::to_value(params)
             .map_err(|error| format!("unserializable Neon parameters: {error}"))?;
+        if params.is_null() {
+            params = Value::Array(Vec::new());
+        }
         if !params.is_array() {
             return Err("Neon parameters must serialize as a JSON array".into());
         }

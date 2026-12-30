@@ -19,7 +19,7 @@ pub fn sql(statement: &str, params: &str) -> Result<String, CallError> {
     shared_sql::execute(sys::CALLER_SQL, statement, params)
 }
 
-/// Bind a tuple of parameters and deserialize each row into `T`.
+/// Bind a tuple of parameters, or `()` for none, and deserialize each row into `T`.
 pub fn rows<T: DeserializeOwned>(
     statement: &str,
     params: &impl Serialize,
