@@ -54,12 +54,6 @@ async fn a_resolver_keeps_nested_calls_inside_the_callers_scope() -> Result<()> 
                     .context("deployed without an owner")?;
                 Ok(format!("{owner}/{target}"))
             }),
-            named: Arc::new(|service| {
-                service
-                    .split_once('/')
-                    .map_or(service, |(_, name)| name)
-                    .to_owned()
-            }),
             ..Calls::by_name(Calls::DEFAULT_DEPTH)
         },
         vec![],

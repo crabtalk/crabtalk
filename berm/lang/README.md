@@ -45,7 +45,7 @@ Off the guest's target this is an ordinary library, which is why the `cfg_attr` 
 
 `berm_lang::key::id()` returns the API key ID authenticated by the host, or `None` when no key was supplied. It persists across nested calls and never contains a token. `caller()` identifies the immediate caller, whether it stands in the deployment's own account, and the verified end user an app call or a service carries.
 
-`service()?` reads the deployment address and image digest, `deadline()` reads the milliseconds remaining in the chain, `cpu_left()` reads the microseconds of CPU the call has left of its budget, work inside host calls and its SQL counted, and `call_id()?` reads the call record ID (with the span for nested calls) or the process-local ID of an unrecorded call. These calls are available to tools.
+`service()?` reads the deployment address, the ID of the account that owns it and the image digest, `deadline()` reads the milliseconds remaining in the chain, `cpu_left()` reads the microseconds of CPU the call has left of its budget, work inside host calls and its SQL counted, and `call_id()?` reads the call record ID (with the span for nested calls) or the process-local ID of an unrecorded call. These calls are available to tools.
 
 `#[tool(events = "message.created")]` marks a read-only history source. It takes `cursor: Option<String>` alongside its filters and returns `berm_lang::abi::events::Page<T>`, where `T: Schema` is the event payload. Declare its caller access on `#[tool]`; each read runs under that authorization.
 

@@ -773,6 +773,13 @@ impl<E: Env> Host<E> {
         *self.allowances.write() = allowances;
     }
 
+    /// Tell services of each other, and of themselves, by the handle `handles`
+    /// gives their scope, in place of those set before. A scope with none goes
+    /// by its own name.
+    pub fn name(&self, handles: HashMap<String, String>) {
+        *self.handles.write() = handles;
+    }
+
     /// Hold `scopes` together to `percent` of the memory this host's
     /// invocations may reserve, beside each one's own limit, in place of the
     /// scopes held so before. Their retained code counts too, and idle code is

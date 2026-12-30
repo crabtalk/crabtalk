@@ -93,13 +93,6 @@ async fn main() -> Result<()> {
                     .context("deployed without an owner")?;
                 Ok(format!("{owner}/{target}"))
             }),
-            // A callee is told the caller's name within the owner.
-            named: Arc::new(|service| {
-                service
-                    .split_once('/')
-                    .map_or(service, |(_, name)| name)
-                    .to_owned()
-            }),
             ..Calls::by_name(Calls::DEFAULT_DEPTH)
         },
         vec![],

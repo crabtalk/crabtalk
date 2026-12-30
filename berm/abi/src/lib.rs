@@ -209,6 +209,10 @@ macro_rules! host_calls {
             /// serves this one itself.
             CALLER = "berm.caller";
 
+            /// [`CALLER`], a `service` answered as its address, the account that owns it
+            /// and an owner flag before the end user. The runtime serves this one itself.
+            CALLER_V2 = "berm.caller.v2";
+
             /// The authenticated API key ID for this chain. Empty when none was supplied;
             /// otherwise one field containing the ID, never the token.
             KEY_ID = "berm.key.id";
@@ -216,8 +220,8 @@ macro_rules! host_calls {
             /// Vouch for the end user the chain runs for from here on. `(ptr, len) ->
             /// staged length`
             ///
-            /// The request is the subject; the issuer is the service, as the services it
-            /// calls are told it is named. The reply is empty. Refused for an empty
+            /// The request is the subject; the issuer is the service, by a name that
+            /// outlives a change of its address. The reply is empty. Refused for an empty
             /// subject or in a chain that already runs for a user.
             /// The runtime serves this one itself, and every call made after
             /// carries the user.
@@ -256,6 +260,9 @@ macro_rules! host_calls {
             /// This deployment. `(ptr, len) -> staged length`, ignored. The reply is its
             /// address and its image's digest.
             SERVICE = "berm.service";
+
+            /// [`SERVICE`], then the account that owns the deployment.
+            SERVICE_V2 = "berm.service.v2";
 
             /// Milliseconds left before the host stops this chain. `(0, 0) -> millis`
             DEADLINE = "berm.deadline";
