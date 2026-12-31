@@ -59,3 +59,15 @@ pub struct AppRequest {
     #[serde(default)]
     pub mcp: bool,
 }
+
+impl From<App> for AppRequest {
+    fn from(app: App) -> Self {
+        Self {
+            name: app.name,
+            origins: app.origins,
+            issuers: app.issuers,
+            services: app.services,
+            mcp: app.mcp,
+        }
+    }
+}

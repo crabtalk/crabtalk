@@ -4,7 +4,7 @@
 
 use crate::{
     account::{
-        key::{CreateKeyRequest, KeyService},
+        key::{CreateKeyRequest, KeyService, Scope},
         org::PublicAccount,
         secret::Setup,
     },
@@ -28,8 +28,8 @@ pub enum RequestKind {
     /// Approve a deploy of the account's services, which runs as the person
     /// approving it.
     Deploy,
-    /// Let an API key call other accounts' priced services, or spend more in a
-    /// day.
+    /// Let an API key do more, call other accounts' priced services, or spend
+    /// more in a day.
     Grant,
     /// Review and execute one service-defined action.
     Service,
@@ -122,10 +122,12 @@ pub enum CreateRequest {
         #[serde(default)]
         context: String,
     },
-    /// Let the key making the request call `services`, each as `owner/name`,
-    /// or spend `budget` USD micros a UTC day, once an owner of its account
-    /// approves.
+    /// Let the key making the request hold `scope`, call `services`, each as
+    /// `owner/name`, or spend `budget` USD micros a UTC day, once an owner of
+    /// its account approves.
     Grant {
+        #[serde(default)]
+        scope: Vec<Scope>,
         #[serde(default)]
         services: Vec<String>,
         #[serde(default)]
@@ -219,6 +221,9 @@ pub struct Access {
     /// The key's label.
     pub label: String,
     pub hint: String,
+    /// The permissions it asks for, or once approved, those it was given.
+    #[serde(default)]
+    pub scope: Vec<Scope>,
     /// The priced services it asks to call.
     pub services: Vec<KeyService>,
     /// The daily budget it asks for, in USD micros.

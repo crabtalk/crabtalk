@@ -89,7 +89,7 @@ fn a_transaction_sends_its_statements_in_one_request() {
     let mut answers = neon()
         .transaction(&[
             Statement::new("INSERT INTO items (title) VALUES ($1)", &("first",)).unwrap(),
-            Statement::new("SELECT COUNT(*) FROM items", &[(); 0]).unwrap(),
+            Statement::new("SELECT COUNT(*) FROM items", &()).unwrap(),
         ])
         .unwrap();
 
@@ -131,7 +131,7 @@ fn rows_decode_by_column_type() {
         }"#,
     );
     type Row = (bool, i16, i32, i64, Value, String, Value, Option<String>);
-    let rows = neon().rows::<Row>("SELECT * FROM t", &[(); 0]).unwrap();
+    let rows = neon().rows::<Row>("SELECT * FROM t", &()).unwrap();
     assert_eq!(
         rows,
         [
@@ -183,7 +183,7 @@ fn a_postgres_error_names_neon_the_status_and_the_code() {
         br#"{"message":"relation \"missing\" does not exist","code":"42P01","detail":"","severity":"ERROR"}"#,
     );
     let error = neon()
-        .rows::<(i32,)>("SELECT 1 FROM missing", &[(); 0])
+        .rows::<(i32,)>("SELECT 1 FROM missing", &())
         .unwrap_err();
     assert_eq!(
         error.message,
@@ -199,14 +199,14 @@ fn an_error_without_a_code_or_a_json_body_still_names_neon_and_the_status() {
         500,
         br#"{"message":"Query cancelled, connection was terminated","code":""}"#,
     );
-    let error = neon().execute("SELECT 1", &[(); 0]).unwrap_err();
+    let error = neon().execute("SELECT 1", &()).unwrap_err();
     assert_eq!(
         error.message,
         "Neon answered 500: Query cancelled, connection was terminated"
     );
 
     test::respond("POST", ENDPOINT, 502, b"bad gateway");
-    let error = neon().execute("SELECT 1", &[(); 0]).unwrap_err();
+    let error = neon().execute("SELECT 1", &()).unwrap_err();
     assert_eq!(error.message, "Neon answered 502: bad gateway");
 }
 

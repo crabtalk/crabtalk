@@ -44,8 +44,8 @@ use std::{
     time::Instant,
 };
 pub use syscall::call::{
-    Allowed, Calls, Enter, Invoked, Named, Now, Opening, Pooled, Ran, Reaching, Remote, Reported,
-    Resolve, Scope,
+    Allowed, Calls, Enter, Identify, Identity, Invoked, Now, Opening, Pooled, Ran, Reaching,
+    Remote, Reported, Resolve, Scope,
 };
 
 pub mod bound;
@@ -203,8 +203,8 @@ pub enum Caller {
         account: Arc<str>,
         owner: bool,
     },
-    /// The service that called through `berm.call`, as [`Calls::named`] names
-    /// it.
+    /// The service that called through `berm.call`, by the name it was deployed
+    /// as.
     Service(Arc<str>),
 }
 

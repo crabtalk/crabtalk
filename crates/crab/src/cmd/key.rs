@@ -65,18 +65,20 @@ pub fn rm(client: &Client, id: &str, yes: bool) -> Result<()> {
     Ok(())
 }
 
-/// Ask an owner of the account to let the key `crab` signs in with call
-/// `services`, each `owner/name`, or spend `budget` USD a UTC day: print its
-/// page, and how to wait for it.
+/// Ask an owner of the account to let the key `crab` signs in with hold
+/// `scope`, call `services`, each `owner/name`, or spend `budget` USD a UTC
+/// day: print its page, and how to wait for it.
 pub fn ask(
     client: &Client,
+    scope: &[Scope],
     services: &[String],
     budget: Option<u32>,
     context: &str,
     json: bool,
 ) -> Result<()> {
     let budget = budget.map(|usd| i64::from(usd) * 1_000_000);
-    let asked = runtime::wait(client.ask_grant(services.to_vec(), budget, context))?;
+    let asked =
+        runtime::wait(client.ask_grant(scope.to_vec(), services.to_vec(), budget, context))?;
     request::asked(&asked, json)
 }
 

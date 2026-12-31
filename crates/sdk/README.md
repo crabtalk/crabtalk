@@ -6,7 +6,7 @@ Rust types and HTTP client for the CrabTalk Cloud API at `https://api.crabtalk.a
 
 ```toml
 [dependencies]
-crabtalk-sdk = { version = "0.2.6", features = ["client"] }
+crabtalk-sdk = { version = "0.2.7", features = ["client"] }
 ```
 
 | Feature   | Adds                                              |

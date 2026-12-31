@@ -1,6 +1,6 @@
-pub mod app;
 pub mod bench;
 pub mod billing;
+pub mod bot;
 pub mod budget;
 pub mod build;
 pub mod call;
@@ -27,6 +27,7 @@ pub mod replay;
 pub mod request;
 pub mod rm;
 pub mod secret;
+pub mod site;
 pub mod start;
 pub mod status;
 pub mod stop;

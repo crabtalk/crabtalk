@@ -45,11 +45,13 @@ use tokio::{
 use tower::Layer;
 
 pub use deploy::Installed;
+pub use restore::{Restoring, discard};
 
 mod deploy;
 mod export;
 mod fetch;
 mod nest;
+mod restore;
 mod secrets;
 mod set;
 
@@ -81,6 +83,8 @@ pub struct Inner<E: Env> {
     pub(crate) pools: Arc<Pools>,
     /// What one call to each scope's services may use.
     pub(crate) allowances: Arc<RwLock<HashMap<String, Allowance>>>,
+    /// What each scope's owner is known by.
+    pub(crate) handles: Arc<RwLock<HashMap<String, String>>>,
     /// The memory budgets its invocations running now reserve.
     pub(crate) reserve: Arc<Pool>,
     /// Wakes the timer.
@@ -218,6 +222,7 @@ impl<E: Env> Host<E> {
         let chains = (config.instances / (config.depth + 1)).max(1);
         let pools = Arc::new(Pools::new(config.held));
         let allowances = Arc::<RwLock<HashMap<_, _>>>::default();
+        let handles = Arc::<RwLock<HashMap<_, _>>>::default();
         Ok(Self(Arc::new_cyclic(|host: &Weak<Inner<E>>| {
             let mut syscalls = vec![
                 fetch::syscall(host, fetch.clone(), Door::Fetch),
@@ -241,6 +246,7 @@ impl<E: Env> Host<E> {
                 now.clone(),
                 pools.clone(),
                 allowances.clone(),
+                handles.clone(),
             );
             let berm = Berm::new(&engine, calls, syscalls);
             Inner {
@@ -250,6 +256,7 @@ impl<E: Env> Host<E> {
                 chains: chains as usize,
                 pools,
                 allowances,
+                handles,
                 reserve: engine.reserve.clone(),
                 waking,
                 usage: used,

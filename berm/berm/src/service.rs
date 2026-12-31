@@ -10,7 +10,7 @@ use crate::{
     meter::{Chain, Held, Own, Pool, Running},
     syscall::{
         self,
-        call::{Allowed, Calls, Enter, Invoked, Now, Ran, Scope},
+        call::{Allowed, Calls, Enter, Identify, Invoked, Now, Ran, Scope},
     },
     tape::{Deck, Taping},
 };
@@ -65,9 +65,8 @@ pub struct Service {
     enter: Enter,
     /// What `berm.now` answers.
     now: Now,
-    /// What the services it calls are told it is named: the issuer of a user
-    /// it vouches for.
-    issuer: Arc<str>,
+    /// See [`Calls::identify`].
+    identify: Identify,
     /// Told of each invocation once it ran.
     invoked: Invoked,
     /// Retained code and active invocations across deployment generations.
@@ -240,7 +239,7 @@ impl Service {
             compiled,
         )?;
         Ok(Self {
-            issuer: (calls.named)(&name).into(),
+            identify: calls.identify.clone(),
             name,
             digest,
             storage_id: Default::default(),
@@ -710,7 +709,7 @@ impl Service {
             held: reserved,
             at,
             now: self.now.clone(),
-            issuer: self.issuer.clone(),
+            identify: self.identify.clone(),
             args,
             staged: Vec::new(),
             outcome: None,
@@ -870,8 +869,8 @@ pub struct Invocation {
     pub(crate) at: Callsite,
     /// What `berm.now` answers.
     pub(crate) now: Now,
-    /// Its service's [`Service::issuer`].
-    pub(crate) issuer: Arc<str>,
+    /// See [`Calls::identify`].
+    pub(crate) identify: Identify,
     pub(crate) args: Vec<u8>,
     /// The last syscall's reply, waiting for the guest to pull it.
     pub(crate) staged: Vec<u8>,

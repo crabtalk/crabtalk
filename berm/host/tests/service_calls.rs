@@ -5,7 +5,8 @@ use berm_api::{
 };
 use berm_build::fixture;
 use berm_host::test::TestHost;
-use serde_json::json;
+use serde_json::{Value, json};
+use std::collections::HashMap;
 
 #[tokio::test]
 async fn calls_use_deployment_addresses_without_an_allowlist() -> Result<()> {
@@ -113,5 +114,41 @@ async fn authenticated_key_ids_survive_nested_calls_and_are_absent_for_sessions(
         output,
         Output::Done(serde_json::to_string("account alice owner")?)
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_service_is_told_of_by_its_owners_handle_and_keeps_its_account() -> Result<()> {
+    let host = TestHost::open(0).await?;
+    let image = fixture::image("berm-fixture")?;
+    host.deploy("a1/fixture", &image).await?;
+    let read = async |tool: &str, args: Value| -> Result<Value> {
+        let ran = host
+            .call("a1/fixture", tool, args.to_string().as_bytes())
+            .await?;
+        let Output::Done(answer) = ran.result else {
+            panic!("{tool}: {:?}", ran.result);
+        };
+        Ok(serde_json::from_str(&answer)?)
+    };
+    let named = |handle: &str| HashMap::from([("a1".to_owned(), handle.to_owned())]);
+    for (handles, address) in [
+        (HashMap::new(), "a1/fixture"),
+        (named("alice"), "alice/fixture"),
+        (named("alicia"), "alicia/fixture"),
+    ] {
+        host.host.name(handles);
+        let own = read("call_context", json!({})).await?;
+        assert_eq!(own["address"], address);
+        assert_eq!(own["account"], "a1");
+        let calling = json!({"service": "fixture", "tool": "calling", "args": "{}"});
+        let told = read("invoke", calling).await?;
+        let told: Value = serde_json::from_str(told.as_str().unwrap())?;
+        assert_eq!(told, json!([address, "a1"]));
+        assert_eq!(
+            read("vouched", json!({"subject": "ada"})).await?,
+            format!("service {address} owner user a1/fixture ada")
+        );
+    }
     Ok(())
 }

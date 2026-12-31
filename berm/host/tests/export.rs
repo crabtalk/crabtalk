@@ -217,3 +217,61 @@ async fn malformed_key_value_rows_are_input_errors_and_install_nothing() -> Resu
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn a_restore_puts_older_data_under_a_running_service() -> Result<()> {
+    let image = fixture::image("berm-keeper")?;
+    let host = TestHost::open(0).await?;
+    host.deploy("keeper", &image).await?;
+    host.call("keeper", "put", br#"{"word":"before"}"#).await?;
+    let older = host.host.export("keeper").await?;
+    host.call("keeper", "put", br#"{"word":"after"}"#).await?;
+    let id = host.host.restorable("keeper").await?;
+    let staged = host.host.staged("keeper");
+    std::fs::copy(older.path(), &staged)?;
+
+    let mut restoring = host.host.restoring("keeper", &id).await?;
+    assert!(restoring.fit().await?.is_empty());
+    restoring.pause().await?;
+    assert!(
+        host.call("keeper", "put", br#"{"word":"during"}"#)
+            .await
+            .is_err()
+    );
+    host.host.databases.replace("keeper", &staged)?;
+    restoring.finish().await;
+
+    assert_eq!(host.call_json("keeper", "count", json!({})).await?, 1);
+    host.call("keeper", "put", br#"{"word":"again"}"#).await?;
+    assert_eq!(host.call_json("keeper", "count", json!({})).await?, 2);
+    assert_eq!(
+        host.host.databases.get("keeper")?.usage(0).await?.limit,
+        host::DATABASE_SIZE
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_restore_refuses_data_the_running_code_cannot_read() -> Result<()> {
+    let image = fixture::image("berm-keeper")?;
+    let host = TestHost::open(0).await?;
+    host.deploy("keeper", &image).await?;
+    host.call("keeper", "put", br#"{"word":"kept"}"#).await?;
+    let id = host.host.restorable("keeper").await?;
+    let staged = host.host.staged("keeper");
+    std::fs::copy(host.host.export("keeper").await?.path(), &staged)?;
+    Connection::open(&staged)?.execute(
+        "INSERT INTO _berm_migrations (kit, name, sql) VALUES ('', '9999_later.sql', 'SELECT 1')",
+        [],
+    )?;
+    let refused = host
+        .host
+        .restoring("keeper", &id)
+        .await?
+        .fit()
+        .await
+        .unwrap_err();
+    assert_eq!(refused.explain, Some("E0137"));
+    assert_eq!(host.call_json("keeper", "count", json!({})).await?, 1);
+    Ok(())
+}

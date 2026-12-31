@@ -86,10 +86,16 @@ fn describe(request: &Request) -> String {
     }
     if let Some(access) = &request.access {
         let mut asked: Vec<String> = access
-            .services
+            .scope
             .iter()
-            .map(|granted| format!("call {}", granted.service))
+            .map(|scope| format!("hold {scope}"))
             .collect();
+        asked.extend(
+            access
+                .services
+                .iter()
+                .map(|granted| format!("call {}", granted.service)),
+        );
         if let Some(budget) = access.budget {
             asked.push(format!("spend {} a day", format::usd(budget as f64)));
         }

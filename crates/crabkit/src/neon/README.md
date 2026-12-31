@@ -8,7 +8,7 @@ Neon's SQL over HTTP for CrabTalk services: parameterized statements and transac
 
 ```toml
 [dependencies]
-crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.6", features = ["neon"] }
+crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.7", features = ["neon"] }
 ```
 
 Declare the credential in the service's `crab.toml`, its host your project's SQL-over-HTTP endpoint: `api.` followed by the connection string’s host without its first label. For `ep-cool-river-123456.us-east-2.aws.neon.tech`, or its `-pooler` host, that is `api.us-east-2.aws.neon.tech`.
@@ -40,11 +40,11 @@ let updated = neon.execute("UPDATE items SET done = true WHERE id = $1", &(42,))
 // Several statements in one transaction, in one request.
 let answers = neon.transaction(&[
     Statement::new("INSERT INTO items (title) VALUES ($1)", &("write docs",))?,
-    Statement::new("SELECT COUNT(*) FROM items", &[(); 0])?,
+    Statement::new("SELECT COUNT(*) FROM items", &())?,
 ])?;
 let counted = answers[1].rows::<(i64,)>()?;
 ```
 
-Parameters are a tuple bound to `$1`, `$2`, … in order, or `&[(); 0]` for none. A column decodes by its type: `bool` as a boolean, `int2`, `int4`, `int8` and `oid` as integers, `float4` and `float8` as numbers (a string when not finite), `json` and `jsonb` as their value, `NULL` as `None`, and every other type as its Postgres text.
+Parameters are a tuple bound to `$1`, `$2`, … in order, or `&()` for none. A column decodes by its type: `bool` as a boolean, `int2`, `int4`, `int8` and `oid` as integers, `float4` and `float8` as numbers (a string when not finite), `json` and `jsonb` as their value, `NULL` as `None`, and every other type as its Postgres text.
 
 A failure Neon answers fails the call with `Neon answered <status>: <message> (<SQLSTATE>)`.

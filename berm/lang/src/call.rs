@@ -70,10 +70,13 @@ pub enum Caller {
         owner: bool,
         user: Option<User>,
     },
-    /// Another service through [`call`], as `owner/name`. `user` is the end
-    /// user carried down the chain.
+    /// Another service through [`call`]. `address` is its `owner/name`, to show:
+    /// an owner's handle can change, and another account can then take it.
+    /// `account` is the id of the account that owns it, to store and compare.
+    /// `user` is the end user carried down the chain.
     Service {
         address: String,
+        account: String,
         owner: bool,
         user: Option<User>,
     },
@@ -87,7 +90,7 @@ pub enum Caller {
 /// }
 /// ```
 pub fn caller() -> Result<Caller, CallError> {
-    let reply = host::call(sys::CALLER, &[])?;
+    let reply = host::call(sys::CALLER_V2, &[])?;
     let unreadable =
         || CallError::Failed(String::from("host framed a reply this guest cannot read"));
     if reply.is_empty() {
@@ -116,8 +119,9 @@ pub fn caller() -> Result<Caller, CallError> {
             owner: owner(flag),
             user: user(rest)?,
         }),
-        [kind, address, flag, rest @ ..] if *kind == b"service" => Ok(Caller::Service {
+        [kind, address, account, flag, rest @ ..] if *kind == b"service" => Ok(Caller::Service {
             address: text(address),
+            account: text(account),
             owner: owner(flag),
             user: user(rest)?,
         }),
@@ -137,19 +141,25 @@ pub struct User {
 /// The service executing this invocation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Service {
+    /// Its `owner/name`, to show and link: an owner's handle can change, and
+    /// another account can then take it. Its name alone on a local node.
     pub address: String,
     pub digest: String,
+    /// The id of the account that owns it, to store and compare: the `id` of
+    /// [`Caller::Account`] when that account calls.
+    pub account: String,
 }
 
-/// The deployment's address and the digest of the image running this tool.
+/// The deployment running this tool.
 pub fn service() -> Result<Service, CallError> {
-    let reply = host::call(sys::SERVICE, &[])?;
+    let reply = host::call(sys::SERVICE_V2, &[])?;
     let unreadable =
         || CallError::Failed(String::from("host framed a reply this guest cannot read"));
     match wire::fields(&reply).map_err(|_| unreadable())?.as_slice() {
-        [address, digest] => Ok(Service {
+        [address, digest, account] => Ok(Service {
             address: String::from_utf8_lossy(address).into_owned(),
             digest: String::from_utf8_lossy(digest).into_owned(),
+            account: String::from_utf8_lossy(account).into_owned(),
         }),
         _ => Err(unreadable()),
     }

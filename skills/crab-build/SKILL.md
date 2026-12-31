@@ -49,8 +49,8 @@ Service code calls running deployments with `berm_lang::call("owner/service", to
 
   ```toml
   [dependencies]
-  berm-lang = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.6" }
-  crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.6", features = ["auth"] }
+  berm-lang = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.7" }
+  crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.7", features = ["auth"] }
   ```
 
 - For libraries in `crabkit`, enable the matching feature and call the API from your tools, such as `crabkit::auth`. Declare the credentials, hosts and tables the library needs in your service's own `crab.toml` and `migrations/service/`; its README has them ready to copy.

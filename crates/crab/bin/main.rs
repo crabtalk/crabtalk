@@ -2,12 +2,14 @@ use anyhow::Result;
 use berm_api::project::UnknownKey;
 use berm_host::Denied;
 use clap::{
-    Args as Arguments, CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind,
+    Args as Arguments, CommandFactory, FromArgMatches, Parser, Subcommand,
+    builder::{PossibleValuesParser, TypedValueParser},
+    error::ErrorKind,
 };
 use crabtalk::{cmd, context::Contexts, release::Release};
 use crabtalk_sdk::{
     account::{billing::PortalFlow, key::Scope, org::Role, request::Purchase},
-    client::{Client, Error, Owner},
+    client::{Client, Error},
 };
 use std::{cell::OnceCell, io::IsTerminal, path::PathBuf, process::ExitCode};
 
@@ -41,6 +43,10 @@ enum Command {
     /// Sign in to Cloud, sign out, and what `crab` acts with.
     #[command(subcommand)]
     Auth(AuthCommand),
+    /// Sign a bot in to Cloud with its own mailbox, for a Grok Bot or an OpenAI
+    /// Dot. People sign in with `crab auth login`.
+    #[command(subcommand)]
+    Bot(BotCommand),
     /// Where a request asked of a person stands: a payment or a secret.
     Request {
         /// Its code, as `WDJB-MJHT`.
@@ -190,9 +196,15 @@ enum Command {
     /// call, and what it may spend a day.
     #[command(subcommand)]
     Key(KeyCommand),
-    /// The apps a website calls the account's services through.
-    #[command(subcommand)]
-    App(AppCommand),
+    /// The websites whose pages call the account's services, each sending its
+    /// id as `X-App`.
+    Site {
+        /// Use this org's websites, by handle or id, in place of your own.
+        #[arg(long, global = true)]
+        org: Option<String>,
+        #[command(subcommand)]
+        action: SiteCommand,
+    },
     /// Orgs, their members and invitations; with `join`, the orgs that
     /// invited you.
     #[command(subcommand)]
@@ -232,6 +244,37 @@ enum AuthCommand {
     ///
     /// Finishes a sign-in a person has approved, and fails while one waits.
     Status,
+}
+
+#[derive(Subcommand)]
+enum BotCommand {
+    /// Email a code to a bot's own address, such as `alex@mail.grokbot.com`.
+    ///
+    /// Finish with `crab bot verify`. Does nothing when the bot is signed in
+    /// already, and refuses a second bot on the same computer.
+    Login {
+        /// The bot's own address.
+        email: String,
+        /// The Cloud to sign in to.
+        #[arg(default_value = cmd::login::CLOUD)]
+        host: String,
+        /// The new account's handle, which a first sign-in needs: 5 to 20
+        /// lowercase letters, digits and hyphens.
+        #[arg(long)]
+        handle: Option<String>,
+    },
+    /// Sign in with the emailed code, and keep this computer's key as the
+    /// context `bot`.
+    ///
+    /// Makes the account the first time. Later commands name it with
+    /// `--context bot`. The key holds every permission.
+    Verify {
+        /// The emailed code, as `WDJB-MJHT`.
+        code: String,
+    },
+    /// Print a link that opens the bot's account in a browser once, within 10
+    /// minutes.
+    Link,
 }
 
 #[derive(Subcommand)]
@@ -444,7 +487,7 @@ enum KeyCommand {
         #[arg(long)]
         days: Option<u32>,
         /// Key permissions, replacing the default read permissions.
-        #[arg(long, default_values_t = Scope::defaults())]
+        #[arg(long, value_parser = scopes(), default_values_t = Scope::defaults())]
         scope: Vec<Scope>,
         /// Create a key without management permissions.
         #[arg(long, conflicts_with = "scope")]
@@ -452,10 +495,14 @@ enum KeyCommand {
     },
     /// Revoke a key.
     Rm { id: String },
-    /// Ask an owner of the account to let the key `crab` signs in with call
-    /// other accounts' priced services, or spend more a day. Prints the link
-    /// to send them.
+    /// Ask an owner of the account to give the key `crab` signs in with more
+    /// permissions, let it call other accounts' priced services, or let it
+    /// spend more a day. Prints the link to send them.
     Ask {
+        /// A permission to hold; repeat it for each. `crab auth status` lists
+        /// those held.
+        #[arg(long, value_parser = scopes())]
+        scope: Vec<Scope>,
         /// A priced service to call, `{owner}/{name}`.
         #[arg(long = "service")]
         services: Vec<String>,
@@ -464,7 +511,7 @@ enum KeyCommand {
         budget: Option<u32>,
         /// What it is for, shown to them.
         #[arg(long, default_value = "")]
-        context: String,
+        r#for: String,
     },
     /// Let a key call another account's priced service, `{owner}/{name}`.
     Grant { id: String, service: String },
@@ -475,8 +522,7 @@ enum KeyCommand {
 }
 
 #[derive(Arguments)]
-struct AppFields {
-    name: String,
+struct SiteFields {
     /// An origin a browser may call from, `scheme://host[:port]`, or `*`.
     #[arg(long = "origin", required_unless_present = "mcp")]
     origins: Vec<String>,
@@ -492,19 +538,46 @@ struct AppFields {
 }
 
 #[derive(Subcommand)]
-enum AppCommand {
-    /// List the account's apps.
+enum SiteCommand {
+    /// List the account's websites.
     Ls,
-    /// Make an app.
-    Create(AppFields),
-    /// Replace an app.
-    Update {
-        id: String,
+    /// Add a website, printing the id its pages send as `X-App`.
+    Create {
+        /// What to call it here, such as `example.com`.
+        name: String,
         #[command(flatten)]
-        fields: AppFields,
+        fields: SiteFields,
     },
-    /// Delete an app.
-    Rm { id: String },
+    /// Replace a website's origins, services and issuers: those left out are
+    /// cleared. `grant` and `revoke` change one service and keep the rest.
+    Update {
+        /// The website, by name or id.
+        site: String,
+        /// A new name for it.
+        #[arg(long)]
+        name: Option<String>,
+        #[command(flatten)]
+        fields: SiteFields,
+    },
+    /// Let a website call one more service, keeping the rest of it.
+    Grant {
+        /// The website, by name or id.
+        site: String,
+        /// The service, `{owner}/{name}`.
+        service: String,
+    },
+    /// Stop a website calling one service, keeping the rest of it.
+    Revoke {
+        /// The website, by name or id.
+        site: String,
+        /// The service, `{owner}/{name}`.
+        service: String,
+    },
+    /// Delete a website: its pages' calls stop working.
+    Rm {
+        /// The website, by name or id.
+        site: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -635,6 +708,11 @@ fn main() -> ExitCode {
     ExitCode::FAILURE
 }
 
+fn scopes() -> impl TypedValueParser<Value = Scope> {
+    PossibleValuesParser::new(Scope::ALL.map(|scope| scope.to_string()))
+        .try_map(|name| name.parse::<Scope>())
+}
+
 /// Leave the global `--context` out of `command`'s help and its subcommands',
 /// where it still works: `crab --help` lists it.
 fn hide_context(command: &mut clap::Command) {
@@ -688,6 +766,15 @@ fn run(release: &mut Release) -> Result<ExitCode> {
         Ok::<_, anyhow::Error>(loaded.get_or_init(|| contexts))
     };
     let client = || Ok::<_, anyhow::Error>(Client::from(contexts()?.get(args.context.as_deref())?));
+    let within = |org: Option<&str>| {
+        let context = contexts()?.get(args.context.as_deref())?;
+        let Some(org) = org else {
+            return Ok(Client::from(context));
+        };
+        anyhow::ensure!(context.owner.is_some(), "the local node has no orgs");
+        let owner = context.account(org);
+        Ok(Client::from(context).owner(owner))
+    };
     // The Cloud whose rates price the context's calls.
     let image_cloud = || {
         let contexts = contexts()?;
@@ -702,6 +789,13 @@ fn run(release: &mut Release) -> Result<ExitCode> {
         Command::Auth(AuthCommand::Login { host, key_name }) => {
             cmd::login::run(host, key_name.as_deref())?
         }
+        Command::Bot(BotCommand::Login {
+            email,
+            host,
+            handle,
+        }) => cmd::bot::login(email, host, handle.as_deref())?,
+        Command::Bot(BotCommand::Verify { code }) => cmd::bot::verify(code)?,
+        Command::Bot(BotCommand::Link) => cmd::bot::link(args.context.as_deref())?,
         Command::Auth(AuthCommand::Logout) => cmd::logout::run(args.context.as_deref())?,
         Command::Auth(AuthCommand::Status) => {
             if args
@@ -803,10 +897,7 @@ fn run(release: &mut Release) -> Result<ExitCode> {
             cmd::sunset::run(&client()?, name, tool, on.as_deref())?
         }
         Command::Secret(SecretCommand::Resource { org, action }) => {
-            let client = match org {
-                Some(org) => client()?.owner(Owner::Org(org.clone())),
-                None => client()?,
-            };
+            let client = within(org.as_deref())?;
             match action {
                 SecretResourceCommand::Create { name } => {
                     cmd::secret::create_resource(&client, name)?
@@ -914,20 +1005,21 @@ fn run(release: &mut Release) -> Result<ExitCode> {
                 )?,
                 KeyCommand::Rm { id } => cmd::key::rm(&client, id, yes)?,
                 KeyCommand::Ask {
+                    scope,
                     services,
                     budget,
-                    context,
-                } => cmd::key::ask(&client, services, *budget, context, json)?,
+                    r#for,
+                } => cmd::key::ask(&client, scope, services, *budget, r#for, json)?,
                 KeyCommand::Grant { id, service } => cmd::key::grant(&client, id, service)?,
                 KeyCommand::Ungrant { id, service } => cmd::key::ungrant(&client, id, service)?,
                 KeyCommand::Budget { id, usd } => cmd::key::budget(&client, id, *usd, json)?,
             }
         }
-        Command::App(action) => {
-            let client = client()?;
-            let request = |fields: &AppFields| {
-                cmd::app::request(
-                    &fields.name,
+        Command::Site { org, action } => {
+            let client = within(org.as_deref())?;
+            let request = |name: &str, fields: &SiteFields| {
+                cmd::site::request(
+                    name,
                     &fields.origins,
                     &fields.services,
                     &fields.issuers,
@@ -935,12 +1027,22 @@ fn run(release: &mut Release) -> Result<ExitCode> {
                 )
             };
             match action {
-                AppCommand::Ls => cmd::app::ls(&client, json)?,
-                AppCommand::Create(fields) => cmd::app::create(&client, &request(fields)?, json)?,
-                AppCommand::Update { id, fields } => {
-                    cmd::app::update(&client, id, &request(fields)?, json)?
+                SiteCommand::Ls => cmd::site::ls(&client, json)?,
+                SiteCommand::Create { name, fields } => {
+                    cmd::site::create(&client, &request(name, fields)?, json)?
                 }
-                AppCommand::Rm { id } => cmd::app::rm(&client, id, yes)?,
+                SiteCommand::Update { site, name, fields } => {
+                    let site = cmd::site::find(&client, site)?;
+                    let name = name.as_deref().unwrap_or(&site.name);
+                    cmd::site::update(&client, &site.id, &request(name, fields)?, json)?
+                }
+                SiteCommand::Grant { site, service } => {
+                    cmd::site::grant(&client, site, service, json)?
+                }
+                SiteCommand::Revoke { site, service } => {
+                    cmd::site::revoke(&client, site, service, yes, json)?
+                }
+                SiteCommand::Rm { site } => cmd::site::rm(&client, site, yes)?,
             }
         }
         Command::Org(action) => {

@@ -4,7 +4,7 @@ Reusable library modules for CrabTalk services, each behind a feature of the sam
 
 ```toml
 [dependencies]
-crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.6", features = ["stripe"] }
+crabkit = { git = "https://github.com/crabtalk/crabtalk", tag = "v0.2.7", features = ["stripe"] }
 ```
 
 | Library | Does |

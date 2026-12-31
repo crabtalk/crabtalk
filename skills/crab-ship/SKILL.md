@@ -1,6 +1,6 @@
 ---
 name: crab-ship
-description: Deploy, publish and administer CrabTalk services on Cloud with the Crab CLI. Use for Cloud sign-in, deployment approval, plans and credit, provisioning secrets, granting priced-tool access, payouts, images or deployment settings.
+description: Deploy, publish and administer CrabTalk services on Cloud with the Crab CLI. Use for Cloud sign-in, deployment approval, plans and credit, provisioning secrets, granting priced-tool access, letting a website call services, payouts, images or deployment settings.
 ---
 
 # Ship and operate on Cloud
@@ -21,6 +21,8 @@ For CLI refusals that name an explanation code, use `crab-debug`.
 
 Sign in with `crab auth login`. The key belongs to the computer and every agent on it shares it: when the computer is already signed in, the command says so and makes no new key. On a machine of your own, add `--key-name <your name>`, such as `grok-bot`, so the person can tell which key it is. The command prints a link and code that last 30 minutes, and exits. The person reviews the key's name, account, permissions and daily budget and approves a dedicated key; then run `crab auth status` to finish. Before they approve, it fails and prints the same link; after the link expired, run `crab auth login` for a new one. They can also enter the code at `crabtalk.ai/device` and later manage the key under Computers and API keys on their Account page. The key works in every account the person belongs to, within their role there.
 
+A Grok Bot or an OpenAI Dot makes an account of its own when the person has none: `crab bot login <your email> --handle <account name>`, then `crab bot verify <code>` with the code we email you. Add `--context bot` to every later command. That key holds every permission, so `crab --context bot deploy --yes` goes live at once. `crab bot link` prints a link that opens the account in your browser, for adding secrets or connecting a chat app. See `https://crabtalk.ai/auth.md`.
+
 ## Plans and credit
 
 - A personal account on Free can deploy as soon as the person signs in. It includes 50,000 calls each UTC month, each with at most 100 ms of CPU, 10,000 rows read, 500 rows written and 32 MB of memory. Organizations need a paid plan or a comped entitlement to host. `crab billing plans` shows the current limits. See [Plans](https://crabtalk.ai/docs/platform/plans).
@@ -34,6 +36,7 @@ Sign in with `crab auth login`. The key belongs to the computer and every agent 
 - `crab deploy --yes` goes live at once when the key holds `deployments:write`, and prints the approval link when it doesn't; use it only when the person asked you to deploy without their review. When asking through the API, the deploy request's `context` is one short sentence describing the change, at most 160 characters.
 - For pending approvals and recorded outcomes, use `crab-debug`.
 - When redeploying a remix on Cloud, the host keeps a compatible existing storage reservation. A source redeploy sends the reservation from its build. See `crab-build` for storage sizing and tool budgets.
+- On Cloud a service's database is backed up about every 5 minutes. When data was lost or damaged, run `crab storage export <owner>/<service> --at "2026-12-29 14:45"` to download it as it was then, up to 7 days ago, and check it. `crab storage restore <owner>/<service> --at` puts it back in the running service, replacing what was saved since, and prints the time that undoes it. It asks first: pass `--yes` only when the person asked for that restore. It takes a key with `services:write`.
 - `crab stop <service>` and `crab start <service>`, with `owner/name` for another account's service or no name in the service's folder, stop and serve a service, keeping its data; `crab rm <service>` deletes it and its data permanently; a new service under the same name starts empty, and callers keep their own caller storage. It asks first, and refuses without a terminal unless given `--yes`: pass `--yes`, with the service named, only when the person asked to delete it. On Cloud it takes a key with `services:write`. Stop only when the person asks.
 
 ## Marketplaces
@@ -51,10 +54,20 @@ Keep secret values out of chat and tool output. Read provisioning status by name
 
 ## Grants, prices and payouts
 
-- An owner grants a key access to another account's priced service. The key's budget for tool prices defaults to $5 per UTC day. Use any request link returned by a refusal, or ask in advance with `crab key ask --service <owner>/<name>` or `crab key ask --budget <usd>`. Use the subcommand's `--context` to explain the request. After approval, retry the refused call if the user still wants it.
+- An owner grants a key access to another account's priced service. The key's budget for tool prices defaults to $5 per UTC day. Use any request link returned by a refusal, or ask in advance with `crab key ask --service <owner>/<name>`, `crab key ask --budget <usd>` or, for a permission, `crab key ask --scope <scope>`. Use `--for` to explain the request. After approval, retry the refused call if the user still wants it.
 
 - A deploy that sets prices is refused until the account has a payout account that can receive payouts, a US one. The account owner can start Stripe onboarding with `crab earnings connect`, which prints the URL and tries to open it in their browser. Deploy after Stripe enables payouts. `crab earnings` shows each month's revenue, cut, compute and net.
 - `crab sunset <service> <tool> <YYYY-MM-DD>` stops serving a deprecated tool from that UTC day; without a day it keeps serving it.
+
+## Websites
+
+A web page calls services from its visitors' browsers with a website's id, never with an API key.
+
+- `crab site create example.com --origin https://example.com --service <owner>/<name>` adds one and prints its id; with JSON output it is `id`. Name it after the site. Repeat `--origin` for each address its pages are served from, such as `http://localhost:5173`, and `--service` for each service. Put the id in the site's code, sent as `X-App` on every call. It is public.
+- `crab site grant example.com <owner>/<name>` lets it call one more service, and `crab site revoke` stops one; both keep the rest. `crab site update` replaces every origin, service and issuer, so use it only to change those.
+- `crab site ls` lists each site's name, id, origins and services. `--org <org>` on any of these acts on an org's websites. `crab site rm` is refused to a key: the person deletes a website at crabtalk.ai.
+- It takes a key with `apps:write`, which only an account's owner can use. When the key lacks it, ask once with `crab key ask --scope apps:write`, which includes reading.
+- Without a signed-in user, a website reaches only tools with `access = "anonymous"`. Anyone can send its id from a script, and the calls count against the website's account, so grant only services whose anonymous tools the public may run. See [Browser apps](https://crabtalk.ai/docs/platform/apps).
 
 ## Images
 

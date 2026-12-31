@@ -23,9 +23,18 @@ use std::{
 /// the tool called. An `Err` refuses the call.
 pub type Resolve = Arc<dyn Fn(&Callsite, &str, &str) -> Result<String> + Send + Sync>;
 
-/// What a called service is told the service calling it is named, given the
-/// name that one was deployed as.
-pub type Named = Arc<dyn Fn(&str) -> String + Send + Sync>;
+/// Who the service deployed under a name is, as services are told it. Called
+/// inside a syscall, where an unwind aborts the process.
+pub type Identify = Arc<dyn Fn(&str) -> Identity + Send + Sync>;
+
+/// A deployed service, as it and the services it calls are told of it.
+#[derive(Clone, Debug)]
+pub struct Identity {
+    /// What people address it by. Its owner may change it.
+    pub address: String,
+    /// The account that owns it, by an id that never changes.
+    pub account: String,
+}
 
 /// What an invocation of `service` runs inside, asked with the invocation's
 /// site before it runs: the chain's first call and every nested one.
@@ -117,7 +126,7 @@ pub struct Calls {
     /// See [`Calls::DEFAULT_DEPTH`].
     pub depth: u32,
     pub resolve: Resolve,
-    pub named: Named,
+    pub identify: Identify,
     pub enter: Enter,
     pub now: Now,
     pub called: Reported,
@@ -137,13 +146,16 @@ impl Calls {
     /// guest address space one chain reserves — 64 MiB a level.
     pub const DEFAULT_DEPTH: u32 = 4;
 
-    /// A target reaches the service deployed under that name, and is told the
-    /// caller's deployed name.
+    /// A target reaches the service deployed under that name, and a service is
+    /// told the names services are deployed under, each owned by its scope.
     pub fn by_name(depth: u32) -> Self {
         Self {
             depth,
             resolve: Arc::new(|_, target, _| Ok(target.to_owned())),
-            named: Arc::new(str::to_owned),
+            identify: Arc::new(|service| Identity {
+                address: service.to_owned(),
+                account: host::split(service).0.to_owned(),
+            }),
             enter: Arc::new(|_, _| Box::pin(async { Ok(Box::new(Unheld) as Box<dyn Scope>) })),
             now: Arc::new(clock::now),
             called: Arc::new(|_, _, _, _| {}),
@@ -160,7 +172,7 @@ pub(crate) fn syscalls(runtime: Weak<Berm>, calls: Calls) -> Syscall {
     let Calls {
         depth: limit,
         resolve,
-        named,
+        identify: _,
         enter: _,
         now: _,
         called,
@@ -173,12 +185,7 @@ pub(crate) fn syscalls(runtime: Weak<Berm>, calls: Calls) -> Syscall {
         name: abi::CALL.to_owned(),
         call: Arc::new(move |at: Callsite, request: Vec<u8>| {
             let runtime = runtime.clone();
-            let (resolve, named, called, remote) = (
-                resolve.clone(),
-                named.clone(),
-                called.clone(),
-                remote.clone(),
-            );
+            let (resolve, called, remote) = (resolve.clone(), called.clone(), remote.clone());
             Box::pin(async move {
                 let fields = abi::wire::fields(&request)?;
                 let service = wire::text(&fields, 0, "service")?;
@@ -205,7 +212,7 @@ pub(crate) fn syscalls(runtime: Weak<Berm>, calls: Calls) -> Syscall {
                 // takes.
                 let deployed = resolve(&at, service, tool)
                     .map_err(|error| Refused(format!("{service}.{tool}: {error:#}")))?;
-                let caller = Some(Caller::Service(named(&at.service).into()));
+                let caller = Some(Caller::Service(at.service.clone()));
                 let stack: Arc<[Arc<str>]> = at
                     .stack
                     .iter()

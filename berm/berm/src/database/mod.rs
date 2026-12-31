@@ -25,7 +25,7 @@ pub use lock::Held;
 pub use query::Answer;
 use rusqlite::{Connection, OptionalExtension};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fmt, fs,
     future::Future,
     io::ErrorKind,
@@ -34,6 +34,7 @@ use std::{
         Arc, OnceLock,
         atomic::{AtomicU64, Ordering},
     },
+    time::Duration,
 };
 use tokio::sync::{Mutex, oneshot};
 
@@ -77,6 +78,7 @@ pub struct Databases {
     /// Set before opening service databases.
     pub commit_hook: Option<wal::CommitHook>,
     open: parking_lot::Mutex<HashMap<String, Arc<Database>>>,
+    suspended: parking_lot::Mutex<HashSet<String>>,
     graph: Arc<parking_lot::Mutex<Graph>>,
     writers: Arc<Writers>,
     readers: Arc<readers::Cache>,
@@ -88,6 +90,7 @@ impl Databases {
             dir,
             commit_hook: None,
             open: Default::default(),
+            suspended: Default::default(),
             graph: Default::default(),
             writers: Writers::new(),
             readers: readers::Cache::new(IDLE_READERS),
@@ -103,6 +106,7 @@ impl Databases {
         if let Some(database) = self.open.lock().get(service) {
             return Ok(database.clone());
         }
+        self.available(service)?;
         let opened = Arc::new(Database::open(
             &self.path(service),
             service.into(),
@@ -113,13 +117,55 @@ impl Databases {
             self.commit_hook.clone(),
         )?);
         // One database per path: an open that lost the race to insert is dropped.
-        let kept = self
-            .open
-            .lock()
+        let mut open = self.open.lock();
+        self.available(service)?;
+        let kept = open
             .entry(service.to_owned())
             .or_insert_with(|| opened.clone())
             .clone();
         Ok(kept)
+    }
+
+    fn available(&self, service: &str) -> Result<()> {
+        if self.suspended.lock().contains(service) {
+            bail!("{service}'s data is being restored");
+        }
+        Ok(())
+    }
+
+    pub fn suspend(&self, service: &str) {
+        self.suspended.lock().insert(service.to_owned());
+    }
+
+    pub fn resume(&self, service: &str) {
+        self.suspended.lock().remove(service);
+    }
+
+    /// A crash leaves the old database or the new: the WAL is emptied before the rename.
+    pub fn replace(&self, service: &str, image: &Path) -> Result<()> {
+        if !self.suspended.lock().contains(service) || self.open.lock().contains_key(service) {
+            bail!("{service}'s database is in use");
+        }
+        let path = self.path(service);
+        if path.exists() {
+            let conn = Connection::open(&path)?;
+            conn.busy_timeout(Duration::from_secs(5))?;
+            let busy: i64 =
+                conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))?;
+            if busy != 0 {
+                bail!("{service}'s database is being read");
+            }
+        }
+        for stale in [self.wal(service), self.shm(service)] {
+            remove(&stale)?;
+        }
+        fs::File::open(image)?.sync_all()?;
+        fs::rename(image, &path)
+            .with_context(|| format!("moving {} to {}", image.display(), path.display()))?;
+        if let Some(dir) = path.parent() {
+            fs::File::open(dir)?.sync_all()?;
+        }
+        Ok(())
     }
 
     pub fn memory(&self) -> Result<Arc<Database>> {

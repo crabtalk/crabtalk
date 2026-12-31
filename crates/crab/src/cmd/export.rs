@@ -8,12 +8,12 @@ use std::{
 use tempfile::NamedTempFile;
 use tokio::io::AsyncWriteExt;
 
-pub fn run(client: &Client, name: &str, out: Option<&Path>) -> Result<()> {
+pub fn run(client: &Client, name: &str, at: Option<i64>, out: Option<&Path>) -> Result<()> {
     let default = PathBuf::from(format!(
         "{}.sqlite",
         name.rsplit('/').next().unwrap_or(name)
     ));
-    save(client.export(name), out.unwrap_or(&default))
+    save(client.export(name, at), out.unwrap_or(&default))
 }
 
 pub(crate) fn save(

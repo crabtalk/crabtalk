@@ -214,7 +214,7 @@ pub(crate) fn read(domain: &str, now: u64, site: &Site, agent: &str) -> Result<u
 pub(crate) fn settle(mut room: usize) -> Result<bool, CallError> {
     let sites = berm_lang::rows::<(String,)>(
         "SELECT domain FROM crawl_sites WHERE listing IS NOT NULL OR dropped IS NOT NULL",
-        &[(); 0],
+        &(),
     )?;
     for (domain,) in sites {
         for statement in [

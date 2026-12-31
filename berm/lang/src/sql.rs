@@ -42,8 +42,8 @@ struct Answer<T> {
     rows: Vec<T>,
 }
 
-/// Run `statement` with `params`, a tuple bound to its `?`s in order, and
-/// answer its rows, each a tuple of its columns in order.
+/// Run `statement` with `params`, a tuple bound to its `?`s in order or `()` for
+/// none, and answer its rows, each a tuple of its columns in order.
 ///
 /// ```ignore
 /// let found = berm_lang::rows::<(String,)>("SELECT title FROM items WHERE id = ?", &(42,))?;
@@ -60,6 +60,10 @@ pub(crate) fn query<T: DeserializeOwned>(
     statement: &str,
     params: &impl Serialize,
 ) -> Result<Vec<T>, CallError> {
-    let answer: Answer<T> = json::from(&execute(syscall, statement, &json::to(params)?)?)?;
+    let params = match json::to(params)?.as_str() {
+        "null" => String::from("[]"),
+        params => String::from(params),
+    };
+    let answer: Answer<T> = json::from(&execute(syscall, statement, &params)?)?;
     Ok(answer.rows)
 }

@@ -136,44 +136,8 @@ fn builtins() -> Table {
         }),
     );
 
-    table.insert(
-        abi::CALLER.to_owned(),
-        handler(|guest, _, _| {
-            let at = &guest.data().at;
-            let flag = |owner: bool| if owner { &b"1"[..] } else { &b"0"[..] };
-            let user = || {
-                at.user
-                    .iter()
-                    .flat_map(|user| [user.issuer.as_bytes(), user.subject.as_bytes()])
-            };
-            let fields: Vec<&[u8]> = match &at.caller {
-                None => Vec::new(),
-                Some(Asking::Anonymous) => vec![b"anonymous"],
-                Some(Asking::Account { id, owner }) => {
-                    vec![b"account", id.as_bytes(), flag(*owner)]
-                }
-                Some(Asking::App { id, account, owner }) => {
-                    [&b"app"[..], id.as_bytes(), account.as_bytes(), flag(*owner)]
-                        .into_iter()
-                        .chain(user())
-                        .collect()
-                }
-                Some(Asking::Service(address)) => {
-                    let owner = split(address).0 == split(&at.service).0;
-                    [&b"service"[..], address.as_bytes(), flag(owner)]
-                        .into_iter()
-                        .chain(user())
-                        .collect()
-                }
-            };
-            let reply = if fields.is_empty() {
-                Vec::new()
-            } else {
-                abi::wire::request(&fields)
-            };
-            Ok(stage(guest, Ok(reply)))
-        }),
-    );
+    table.insert(abi::CALLER.to_owned(), caller(false));
+    table.insert(abi::CALLER_V2.to_owned(), caller(true));
 
     table.insert(
         abi::KEY_ID.to_owned(),
@@ -220,10 +184,25 @@ fn builtins() -> Table {
 
     table.insert(
         abi::SERVICE.to_owned(),
-        reading(abi::SERVICE, |at| {
+        taped_reading(abi::SERVICE, |guest| {
+            let Invocation { at, identify, .. } = guest.data();
+            let told = identify(&at.service);
             Ok(Answer::Done(abi::wire::request(&[
-                at.service.as_bytes(),
+                told.address.as_bytes(),
                 at.digest.as_bytes(),
+            ])))
+        }),
+    );
+
+    table.insert(
+        abi::SERVICE_V2.to_owned(),
+        taped_reading(abi::SERVICE_V2, |guest| {
+            let Invocation { at, identify, .. } = guest.data();
+            let told = identify(&at.service);
+            Ok(Answer::Done(abi::wire::request(&[
+                told.address.as_bytes(),
+                at.digest.as_bytes(),
+                told.account.as_bytes(),
             ])))
         }),
     );
@@ -361,6 +340,51 @@ fn builtins() -> Table {
     table
 }
 
+/// [`abi::CALLER`], or [`abi::CALLER_V2`] with a calling service's `account`.
+fn caller(account: bool) -> Door {
+    handler(move |guest, _, _| {
+        let Invocation { at, identify, .. } = guest.data();
+        let flag = |owner: bool| if owner { &b"1"[..] } else { &b"0"[..] };
+        let user = || {
+            at.user
+                .iter()
+                .flat_map(|user| [user.issuer.as_bytes(), user.subject.as_bytes()])
+        };
+        let told = match &at.caller {
+            Some(Asking::Service(service)) => Some(identify(service)),
+            _ => None,
+        };
+        let fields: Vec<&[u8]> = match (&at.caller, &told) {
+            (Some(Asking::Service(service)), Some(told)) => {
+                let owner = split(service).0 == split(&at.service).0;
+                [&b"service"[..], told.address.as_bytes()]
+                    .into_iter()
+                    .chain(account.then_some(told.account.as_bytes()))
+                    .chain([flag(owner)])
+                    .chain(user())
+                    .collect()
+            }
+            (Some(Asking::Anonymous), _) => vec![b"anonymous"],
+            (Some(Asking::Account { id, owner }), _) => {
+                vec![b"account", id.as_bytes(), flag(*owner)]
+            }
+            (Some(Asking::App { id, account, owner }), _) => {
+                [&b"app"[..], id.as_bytes(), account.as_bytes(), flag(*owner)]
+                    .into_iter()
+                    .chain(user())
+                    .collect()
+            }
+            _ => Vec::new(),
+        };
+        let reply = if fields.is_empty() {
+            Vec::new()
+        } else {
+            abi::wire::request(&fields)
+        };
+        Ok(stage(guest, Ok(reply)))
+    })
+}
+
 fn reading(name: &'static str, read: fn(&Callsite) -> Result<Answer>) -> Door {
     taped_reading(name, move |guest| read(&guest.data().at))
 }
@@ -434,7 +458,7 @@ fn limit(invocation: &mut Invocation, bytes: &[u8]) -> Result<Vec<u8>> {
 /// Have the rest of `invocation`'s chain run for `subject`, vouched for by its
 /// service.
 fn vouch(invocation: &mut Invocation, subject: Vec<u8>) -> Result<Vec<u8>> {
-    let issuer = invocation.issuer.clone();
+    let issuer = invocation.at.service.clone();
     let at = &mut invocation.at;
     if at.user.is_some() {
         return Err(Refused(String::from("the chain already runs for a user")).into());

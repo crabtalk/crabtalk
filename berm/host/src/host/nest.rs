@@ -1,7 +1,7 @@
 //! `berm.call`: local deployment names and qualified account addresses.
 
 use crate::{
-    env::{Env, Observe, Peers},
+    env::{Env, Observe, Peers, Secrets},
     host::{self, Inner},
     state::{
         caller::{self, SCHEDULED},
@@ -10,7 +10,7 @@ use crate::{
     },
 };
 use anyhow::{Result, bail};
-use berm::{Caller, Calls, Callsite, Ended, Enter, Meter, Now, Ran};
+use berm::{Caller, Calls, Callsite, Ended, Enter, Identity, Meter, Now, Ran};
 use berm_api::{
     address::Address,
     host::{Allowance, Failure, Kind, Link, NestedCall, Outcome, Reply, Source, User},
@@ -25,7 +25,8 @@ use std::{
 /// How `host`'s services call services, `depth` deep at most, committing
 /// through `commits`, with `observe` told of each invocation, `now` the
 /// clock `berm.now` answers, and each service drawing from its scope's pool of
-/// `pools` and held to its scope's allowance of `allowances`.
+/// `pools` and held to its scope's allowance of `allowances`. A service is told
+/// of by its scope's handle in `handles`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn calls<E: Env>(
     host: &Weak<Inner<E>>,
@@ -36,6 +37,7 @@ pub(crate) fn calls<E: Env>(
     now: Now,
     pools: Arc<Pools>,
     allowances: Arc<RwLock<HashMap<String, Allowance>>>,
+    handles: Arc<RwLock<HashMap<String, String>>>,
 ) -> Calls {
     Calls {
         depth,
@@ -77,7 +79,16 @@ pub(crate) fn calls<E: Env>(
                 },
             )
         },
-        named: Arc::new(str::to_owned),
+        identify: Arc::new(move |service: &str| {
+            let (scope, name) = host::split(service);
+            Identity {
+                address: match handles.read().get(scope) {
+                    Some(handle) => host::join(handle, name),
+                    None => service.to_owned(),
+                },
+                account: E::Secrets::service_owner(service).to_owned(),
+            }
+        }),
         invoked: {
             let host = host.clone();
             Arc::new(move |at: &Callsite, tool: &str, used: Meter, ran: Ran| {

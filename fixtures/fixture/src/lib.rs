@@ -195,6 +195,7 @@ pub fn whoami() -> Result<String> {
             address,
             owner,
             user,
+            ..
         } => (format!("service {address}"), owner, user),
     };
     if owner {
@@ -207,6 +208,19 @@ pub fn whoami() -> Result<String> {
         said.push_str(&format!(" key {key}"));
     }
     Ok(said)
+}
+
+/// Calling service
+///
+/// The address of the service that called and the account that owns it.
+#[tool(access = "public")]
+pub fn calling() -> Result<Vec<String>> {
+    match berm_lang::caller()? {
+        Caller::Service {
+            address, account, ..
+        } => Ok([address, account].into()),
+        _ => Err(berm_lang::deny("services only")),
+    }
 }
 
 /// Answers `ok` to a service, and denies any other caller
@@ -683,6 +697,7 @@ fn call_context(fail: Option<bool>) -> Result<berm_lang::serde_json::Value> {
     let service = berm_lang::service()?;
     let context = berm_lang::serde_json::json!({
         "address": service.address,
+        "account": service.account,
         "digest": service.digest,
         "deadline": berm_lang::deadline(),
         "id": berm_lang::call_id()?,
