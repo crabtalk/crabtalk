@@ -22,7 +22,7 @@ Tool responses carry `host::DENIED` (`berm-denied: 1`) when the tool refused the
 `Output::Failed` is the service's own report and arrives with the same `200` a
 result does: the call was fine and the tool said no.
 
-`schema::Validator::try_from(&schema)` compiles a reusable validator; `validate(&value)` checks each input with the same error format as the one-shot `schema::validate`. References are resolved without HTTP or filesystem retrieval. Run `cargo run --release -p berm-api --example validation` to compare repeated compilation with reuse.
+`schema::Validator::try_from(&schema)` compiles a reusable validator; `validate(&value)` checks each input with the same error format as the one-shot `schema::validate`. References are resolved without HTTP or filesystem retrieval. `schema::redact(&schema, &mut input)` replaces each value the schema marks `writeOnly`. Run `cargo run --release -p berm-api --example validation` to compare repeated compilation with reuse.
 
 ## License
 

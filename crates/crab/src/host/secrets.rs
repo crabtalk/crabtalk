@@ -1,7 +1,7 @@
 //! Local secret values and service grants, kept in the owner-only secrets file.
 use anyhow::{Context, Result};
-use berm::clock;
-use berm_host::Secrets;
+use berm::{Refused, clock};
+use berm_host::{Holder, Secrets};
 use crabtalk_sdk::{
     account::secret::{Create, Grant, Resource},
     client::LOCAL,
@@ -38,12 +38,34 @@ type Table = BTreeMap<String, BTreeMap<String, Kept>>;
 struct Vault {
     services: Table,
     resources: BTreeMap<String, StoredResource>,
+    /// What services saved themselves, each granted to its service.
+    held: BTreeMap<String, StoredResource>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 struct StoredResource {
     resource: Resource,
     value: String,
 }
+
+impl StoredResource {
+    fn new(input: &Create) -> Result<Self> {
+        let mut random = [0; 16];
+        getrandom::fill(&mut random).map_err(|_| anyhow::anyhow!("random source failed"))?;
+        Ok(Self {
+            resource: Resource::new(input.name.clone(), random, (clock::now() / 1000) as i64),
+            value: input.value.clone(),
+        })
+    }
+
+    /// Whether `service` may send it to `host`.
+    fn granted(&self, service: &str, host: &str) -> bool {
+        self.resource
+            .grants
+            .iter()
+            .any(|grant| grant.service == service && grant.hosts.iter().any(|to| to == host))
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Saved {
@@ -169,17 +191,10 @@ impl Grants {
 
     pub fn create_resource(&self, input: &Create) -> Result<Resource> {
         input.check().map_err(anyhow::Error::msg)?;
-        let mut random = [0; 16];
-        getrandom::fill(&mut random).map_err(|_| anyhow::anyhow!("random source failed"))?;
-        let resource = Resource::new(input.name.clone(), random, (clock::now() / 1000) as i64);
+        let stored = StoredResource::new(input)?;
+        let resource = stored.resource.clone();
         self.change(|table| {
-            table.resources.insert(
-                resource.id.clone(),
-                StoredResource {
-                    resource: resource.clone(),
-                    value: input.value.clone(),
-                },
-            );
+            table.resources.insert(resource.id.clone(), stored);
             true
         })?;
         Ok(resource)
@@ -223,6 +238,17 @@ impl Grants {
             })
         })
     }
+
+    /// Delete what `service` saved itself.
+    pub fn forget(&self, service: &str) -> Result<bool> {
+        self.change(|table| {
+            let held = table.held.len();
+            table
+                .held
+                .retain(|_, kept| kept.resource.grants.iter().all(|to| to.service != service));
+            table.held.len() != held
+        })
+    }
 }
 
 impl Secrets for Grants {
@@ -242,27 +268,59 @@ impl Secrets for Grants {
                     table
                         .resources
                         .get(secret)
-                        .filter(|kept| {
-                            kept.resource.grants.iter().any(|grant| {
-                                grant.service == service && grant.hosts.iter().any(|to| to == host)
-                            })
-                        })
+                        .or_else(|| table.held.get(secret))
+                        .filter(|kept| kept.granted(service, host))
                         .map(|kept| kept.value.clone())
                 })
         })
     }
 
-    async fn resource_owner(&self, service: &str, id: &str, host: &str) -> Result<Option<String>> {
+    async fn holder(&self, service: &str, id: &str, host: &str) -> Result<Option<Holder>> {
         self.with(|table| {
+            let granted = |kept: &&StoredResource| kept.granted(service, host);
+            if table.held.get(id).filter(granted).is_some() {
+                return Some(Holder::Service);
+            }
             table
                 .resources
                 .get(id)
-                .filter(|kept| {
-                    kept.resource.grants.iter().any(|grant| {
-                        grant.service == service && grant.hosts.iter().any(|to| to == host)
-                    })
-                })
-                .map(|_| String::from(LOCAL))
+                .filter(granted)
+                .map(|_| Holder::Account(LOCAL.into()))
+        })
+    }
+
+    async fn put(
+        &self,
+        service: &str,
+        name: &str,
+        value: &str,
+        hosts: &[String],
+    ) -> Result<String> {
+        let input = Create {
+            name: name.into(),
+            value: value.into(),
+        };
+        input.check().map_err(Refused)?;
+        let mut stored = StoredResource::new(&input)?;
+        stored.resource.grants.push(Grant {
+            service: service.into(),
+            hosts: hosts.to_vec(),
+        });
+        let id = stored.resource.id.clone();
+        self.change(|table| {
+            table.held.insert(id.clone(), stored);
+            true
+        })?;
+        Ok(id)
+    }
+
+    async fn remove(&self, service: &str, id: &str) -> Result<bool> {
+        self.change(|table| {
+            let held = table
+                .held
+                .get(id)
+                .is_some_and(|kept| kept.resource.grants.iter().any(|to| to.service == service));
+            held && table.held.remove(id).is_some()
         })
     }
 

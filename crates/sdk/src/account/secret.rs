@@ -1,12 +1,12 @@
 use crate::services::service::SetSecret;
 use berm_abi::{self as abi, secrets};
-use berm_api::{Credential, Deps, digest};
+use berm_api::{Credential, Deps, digest, host};
 use serde::{Deserialize, Serialize};
 use std::fmt::{Debug, Formatter, Result as FmtResult};
 
 pub const PATH: &str = "/secrets";
 
-pub const GRANT_REFUSED: &str = "E0050";
+pub const GRANT_REFUSED: &str = host::SECRET_GRANT;
 
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[cfg_attr(feature = "utoipa", schema(as = SecretResource))]

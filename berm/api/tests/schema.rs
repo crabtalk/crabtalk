@@ -20,3 +20,32 @@ fn reusable_validators_preserve_results_and_errors() {
     }
     assert!(Validator::try_from(&json!({"type":"invalid"})).is_err());
 }
+
+#[test]
+fn redacting_replaces_write_only_values_wherever_the_schema_puts_them() {
+    let secret = json!({"type":"string","writeOnly":true});
+    let schema = json!({"type":"object","properties":{
+        "name":{"type":"string"},
+        "key":{"anyOf":[secret,{"type":"null"}]},
+        "unset":{"anyOf":[secret,{"type":"null"}]},
+        "keys":{"type":"array","items":secret},
+        "shops":{"type":"object","additionalProperties":{
+            "type":"object","properties":{"token":secret,"host":{"type":"string"}}
+        }}
+    }});
+    assert!(schema::secret(&schema));
+    assert!(!schema::secret(&schema["properties"]["name"]));
+    let mut input = json!({
+        "name":"acme","key":"k1","unset":null,"keys":["k2","k3"],
+        "shops":{"one":{"token":"k4","host":"a.example.com"}}
+    });
+    schema::redact(&schema, &mut input);
+    assert_eq!(
+        input,
+        json!({
+            "name":"acme","key":schema::REDACTED,"unset":null,
+            "keys":[schema::REDACTED,schema::REDACTED],
+            "shops":{"one":{"token":schema::REDACTED,"host":"a.example.com"}}
+        })
+    );
+}

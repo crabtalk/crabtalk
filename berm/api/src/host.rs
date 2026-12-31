@@ -30,6 +30,8 @@ pub const READS: &str = "berm-reads";
 
 /// Explanation for a runtime secret binding or account refusal.
 pub const SECRET_ACCESS: &str = "E0089";
+/// Explanation for a runtime secret at a host the service may not send it to.
+pub const SECRET_GRANT: &str = "E0050";
 /// Explanation for a refused outbound HTTP destination.
 pub const HTTP_DESTINATION: &str = "E0091";
 

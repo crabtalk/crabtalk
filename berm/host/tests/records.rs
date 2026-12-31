@@ -322,6 +322,28 @@ async fn replay_artifacts_are_retried_until_their_cursor_is_acknowledged() -> Re
 }
 
 #[tokio::test]
+async fn a_failed_runs_kept_input_leaves_a_secret_out() -> Result<()> {
+    let host = fixture().await?;
+    host.host
+        .call(
+            FIXTURE,
+            Some(&caller()),
+            "save_secret",
+            br#"{"value":"shop-key","host":"127.0.0.1","fail":true}"#.to_vec(),
+            false,
+        )
+        .await?;
+    host.flush().await?;
+    let page = records(&host, 0, 0, 10).await?;
+    let input = host.host.call_input(FIXTURE, page.calls[0].call.id).await?;
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&input.args)?,
+        serde_json::json!({"value":"[secret]","host":"127.0.0.1","fail":true})
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn replay_pages_bound_tapes_without_skipping_the_rest() -> Result<()> {
     let host = fixture().await?;
     const URL: &str = "http://127.0.0.1/large-failure";

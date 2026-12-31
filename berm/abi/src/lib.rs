@@ -120,6 +120,22 @@ macro_rules! host_calls {
             SECRET_RESOURCE = "berm.secret.resource";
             SECRET_BIND = "berm.secret.bind";
 
+            /// Save a runtime secret this service holds itself. `(ptr, len) -> staged length`
+            ///
+            /// Request fields are its name, its value, then each host it may be sent to;
+            /// the reply is its resource ID. It takes effect at once, whatever the call
+            /// returns. Refused in a query, and for a host the manifest does not declare
+            /// under [`HTTP_FETCH`].
+            SECRET_PUT = "berm.secret.put";
+
+            /// Delete a secret this service saved with [`SECRET_PUT`]. `(ptr, len) ->
+            /// staged length`
+            ///
+            /// The request is its resource ID. The reply is one empty field when it was
+            /// deleted, and no fields when this service holds none by that ID. It takes
+            /// effect at once. Refused in a query.
+            SECRET_REMOVE = "berm.secret.remove";
+
             /// Make a batch of HTTP requests at once, each to a host the manifest
             /// declares under [`HTTP_FETCH`]. `(ptr, len) -> staged length`
             ///

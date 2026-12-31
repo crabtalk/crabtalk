@@ -27,7 +27,7 @@ Cloud reads require account ownership and the matching API-key permission: `call
 
 ## Replay a failed call
 
-A call that failed or trapped can retain its input and a tape of outside answers for 7 days on Cloud. Successful, denied and refused calls omit replay data. A tape can end early at the recording limit.
+A call that failed or trapped can retain its input and a tape of outside answers for 7 days on Cloud. Successful, denied and refused calls omit replay data. A tape can end early at the recording limit. An argument of type `Secret` is retained as `[secret]`, so a replay can differ where the code reads its value.
 
 1. `crab call ls <service> --outcome failed` finds its id.
 2. `crab call replay <service> <id>` runs it again in the CLI's own process, answered from the tape without live services, printing its logs. It exits `2` when it fails again.

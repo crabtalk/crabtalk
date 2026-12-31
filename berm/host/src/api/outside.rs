@@ -314,11 +314,11 @@ impl<E: Env> Host<E> {
         let kept = args.clone();
         let input = |args: &[u8]| {
             calls::ran_with(
+                &deployed,
                 &tool,
                 args,
                 caller.clone(),
                 client.key.as_deref().map(str::to_owned),
-                &deployed.digest,
             )
         };
         let (source, who) = counted(caller.as_ref());

@@ -8,7 +8,8 @@
       "crab storage restore NAME --at TIME returns a service's storage on CrabTalk to what it was, up to 7 days ago, and prints the time that undoes it; crab storage export --at saves a copy as it was then",
       "crab key ask --scope asks a person for a permission the key lacks, and its help lists every permission",
       "crab site grant and crab site revoke change one service a website may call and keep the rest, and crab site --org works on an organization's websites",
-      "A service reads the ID of the account that owns it, and of the one that owns a service calling it, as account; the ID stays the same when a handle changes"
+      "A service reads the ID of the account that owns it, and of the one that owns a service calling it, as account; the ID stays the same when a handle changes",
+      "A service saves a secret its own user types with berm_lang::secret::put, for the hosts it names, and deletes it with secret::remove; an argument of type Secret is left out of the input kept of a failed call"
     ],
     "changed": [
       "crab site replaces crab app: each command takes a website's name or ID, crab site update takes a new name with --name and keeps the old one without it, and crab site create prints the ID its pages send as X-App",

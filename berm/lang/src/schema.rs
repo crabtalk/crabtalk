@@ -21,6 +21,9 @@ pub enum Shape {
     /// A complete, valid JSON Schema literal.
     Json(&'static str),
     String,
+    /// A string marked `writeOnly`: its value is left out of what a host keeps
+    /// of a call.
+    Secret,
     Boolean,
     Number,
     Integer,
@@ -161,6 +164,7 @@ const fn shape_into(sink: &mut Sink, shape: &Shape, description: &str) {
             sink.put(r#",{"type":"null"}]"#);
         }
         Shape::String => sink.put(r#"{"type":"string""#),
+        Shape::Secret => sink.put(r#"{"type":"string","writeOnly":true"#),
         Shape::Boolean => sink.put(r#"{"type":"boolean""#),
         Shape::Number => sink.put(r#"{"type":"number""#),
         Shape::Integer => sink.put(r#"{"type":"integer""#),

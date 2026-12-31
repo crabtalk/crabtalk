@@ -295,7 +295,7 @@ impl<E: Env> Host<E> {
                 outcome,
                 invoked.as_ref().map_err(InRunLogs::reason),
                 (outcome == Outcome::Failed).then(|| {
-                    calls::ran_with(&wake.tool, wake.args.as_bytes(), None, None, &target.digest)
+                    calls::ran_with(&target, &wake.tool, wake.args.as_bytes(), None, None)
                 }),
                 (outcome == Outcome::Failed)
                     .then(|| recorder.tape())

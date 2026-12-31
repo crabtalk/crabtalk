@@ -15,7 +15,7 @@ use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
-use berm_lang::{Caller, Result, Schema, event, key, tool};
+use berm_lang::{Caller, Result, Schema, event, key, secret::Secret, tool};
 
 berm_lang::declare_service!(fixture);
 
@@ -363,6 +363,22 @@ pub fn bind_secret(id: String, host: String) -> Result<bool> {
     Ok(berm_lang::secret::bind(&id, &host)?)
 }
 
+/// Save a runtime secret
+#[tool(access = "public")]
+pub fn save_secret(value: Secret, host: String, fail: Option<bool>) -> Result<String> {
+    let id = berm_lang::secret::put("Fixture", &value, &[host.as_str()])?;
+    if fail == Some(true) {
+        return Err(id.into());
+    }
+    Ok(id)
+}
+
+/// Remove a runtime secret this service saved
+#[tool(access = "public")]
+pub fn remove_secret(id: String) -> Result<bool> {
+    Ok(berm_lang::secret::remove(&id)?)
+}
+
 /// Call a peer's note tool
 #[tool(access = "public")]
 pub fn ask_note(target: String, word: String) -> Result<String> {
@@ -534,9 +550,9 @@ pub fn ask() -> Result<String> {
 
 /// Peek
 ///
-/// Reads `note`, then tries to write it, emit under `note`, arm `tick` and
-/// call `note` on `inner`, and answers what it read and what each attempt
-/// was told.
+/// Reads `note`, then tries to write it, emit under `note`, arm `tick`,
+/// call `note` on `inner` and save a secret, and answers what it read and
+/// what each attempt was told.
 #[tool(access = "public", query)]
 pub fn peek() -> Result<Peek> {
     let told = |attempt: core::result::Result<(), berm_lang::CallError>| match attempt {
@@ -554,6 +570,7 @@ pub fn peek() -> Result<Peek> {
             emit: told(berm_lang::emit(&["note"], "peeked")),
             after: told(berm_lang::after(0, "fixture", "tick", r#"{"delay":0}"#)),
             call: told(berm_lang::call("inner", "note", r#"{"word":"peeked"}"#).map(|_| ())),
+            secret: told(berm_lang::secret::put("Peeked", "key", &["127.0.0.1"]).map(|_| ())),
         },
     })
 }
@@ -629,6 +646,7 @@ pub struct Attempts {
     pub emit: String,
     pub after: String,
     pub call: String,
+    pub secret: String,
 }
 
 /// Calls or schedules a tool at a deployment address

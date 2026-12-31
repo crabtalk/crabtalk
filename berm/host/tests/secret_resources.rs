@@ -1,5 +1,8 @@
 use anyhow::Result;
-use berm_api::{Output, host::Caller, host::Failure};
+use berm_api::{
+    Output,
+    host::{Caller, Failure},
+};
 use berm_build::fixture;
 use berm_host::test::TestHost;
 use serde_json::json;
@@ -360,5 +363,105 @@ async fn resource_owner_metadata_requires_the_destination_grant_and_calling_acco
     assert_eq!(denied.status.as_u16(), 403);
     assert_eq!(denied.failure.unwrap().body["explain"], "E0089");
     assert!(host.fetched().is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_secret_a_service_saved_works_for_any_of_its_calls_and_only_at_its_host() -> Result<()> {
+    let host = TestHost::open(0).await?;
+    let image = fixture::image("berm-fixture")?;
+    let service = "publisher/relay";
+    host.deploy(service, &image).await?;
+    host.deploy("publisher/other", &image).await?;
+    let customer: Caller = serde_json::from_value(json!({"id":"customer"}))?;
+    let (_, saved) = host
+        .host
+        .call(
+            service,
+            Some(&customer),
+            "save_secret",
+            serde_json::to_vec(&json!({"value":"shop-key","host":"127.0.0.1"}))?,
+            false,
+        )
+        .await?;
+    let Output::Done(saved) = saved else {
+        panic!("saved: {saved:?}")
+    };
+    let id: String = serde_json::from_str(&saved)?;
+    let url = "http://127.0.0.1/orders";
+    let elsewhere = "http://fixture.googleapis.com/orders";
+    host.arrange("GET", url, 200, "ok");
+    host.arrange("GET", elsewhere, 200, "ok");
+    let input = |url: &str| json!({"url":url,"header":format!("X-Token: {{secret:{id}}}")});
+
+    let stranger: Caller = serde_json::from_value(json!({"id":"stranger"}))?;
+    let (_, output) = host
+        .host
+        .call(
+            service,
+            Some(&stranger),
+            "fetch",
+            serde_json::to_vec(&input(url))?,
+            false,
+        )
+        .await?;
+    assert!(matches!(output, Output::Done(_)), "{output:?}");
+    let unattended = host
+        .call(service, "fetch", input(url).to_string().as_bytes())
+        .await?;
+    assert!(matches!(unattended.result, Output::Done(_)));
+    let wake = json!({"service":"","tool":"fetch","args":input(url).to_string(),"delay":0});
+    host.call_json(service, "invoke", wake).await?;
+    assert!(matches!(host.fire().await?[0].1.result, Output::Done(_)));
+    assert_eq!(host.fetched().len(), 3);
+    for request in host.fetched() {
+        assert_eq!(request.headers, [("X-Token".into(), "shop-key".into())]);
+    }
+
+    for (service, url) in [(service, elsewhere), ("publisher/other", url)] {
+        let refused = host
+            .call(service, "fetch", input(url).to_string().as_bytes())
+            .await?;
+        assert!(matches!(refused.result, Output::Failed(_)));
+    }
+    let remove = json!({"id":id});
+    assert_eq!(
+        host.call_json("publisher/other", "remove_secret", remove.clone())
+            .await?,
+        json!(false)
+    );
+    assert_eq!(
+        host.call_json(service, "remove_secret", remove.clone())
+            .await?,
+        json!(true)
+    );
+    assert_eq!(
+        host.call_json(service, "remove_secret", remove).await?,
+        json!(false)
+    );
+    let removed = host
+        .call(service, "fetch", input(url).to_string().as_bytes())
+        .await?;
+    assert!(matches!(removed.result, Output::Failed(_)));
+    assert_eq!(host.fetched().len(), 3);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_service_saves_no_secret_from_a_query() -> Result<()> {
+    let host = TestHost::open(0).await?;
+    let service = "publisher/relay";
+    host.deploy(service, &fixture::image("berm-fixture")?)
+        .await?;
+    let told = host.call_json(service, "peek", json!({})).await?;
+    assert_ne!(told["attempts"]["secret"], "allowed");
+    let refused = host
+        .call(
+            service,
+            "save_secret",
+            br#"{"value":"key","host":"*.example.com"}"#,
+        )
+        .await?;
+    assert!(matches!(refused.result, Output::Failed(_)));
     Ok(())
 }

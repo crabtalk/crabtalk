@@ -12,6 +12,58 @@ pub fn nullable(schema: &Value) -> Option<&Value> {
     variants.iter().find(|variant| variant["type"] != "null")
 }
 
+/// What [`redact`] leaves in place of a value.
+pub const REDACTED: &str = "[secret]";
+
+/// Whether `schema` marks a value anywhere in it `writeOnly`.
+pub fn secret(schema: &Value) -> bool {
+    match schema {
+        Value::Object(fields) => {
+            fields.get("writeOnly") == Some(&Value::Bool(true)) || fields.values().any(secret)
+        }
+        Value::Array(items) => items.iter().any(secret),
+        _ => false,
+    }
+}
+
+/// Replace each value in `input` that `schema` marks `writeOnly` with
+/// [`REDACTED`].
+pub fn redact(schema: &Value, input: &mut Value) {
+    if input.is_null() {
+        return;
+    }
+    if schema["writeOnly"] == true {
+        *input = REDACTED.into();
+        return;
+    }
+    for union in ["anyOf", "oneOf", "allOf"] {
+        for variant in schema[union].as_array().into_iter().flatten() {
+            redact(variant, input);
+        }
+    }
+    match input {
+        Value::Array(items) => {
+            for item in items {
+                redact(&schema["items"], item);
+            }
+        }
+        Value::Object(fields) => {
+            for (name, value) in fields {
+                let property = &schema["properties"][name.as_str()];
+                redact(
+                    if property.is_null() {
+                        &schema["additionalProperties"]
+                    } else {
+                        property
+                    },
+                    value,
+                );
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Every titled schema in `schema`, by title, into `titled`.
 pub fn titled(schema: &Value, titled: &mut BTreeMap<String, Value>) {
     if let Some(title) = schema["title"].as_str() {

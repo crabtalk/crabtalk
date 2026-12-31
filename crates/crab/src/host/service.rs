@@ -122,7 +122,9 @@ impl Node {
     /// Stop running a service and drop what it committed. `false` if it wasn't
     /// deployed.
     pub async fn undeploy(&self, name: &str) -> Result<bool, Denied> {
-        Ok(self.host.remove(name).await?)
+        let removed = self.host.remove(name).await?;
+        self.secrets.forget(name)?;
+        Ok(removed)
     }
 
     /// Start or stop a service. `false` if it wasn't deployed.

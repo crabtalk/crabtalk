@@ -2,6 +2,7 @@ use berm_lang::{
     Schema,
     abi::events::Page,
     schema::{self, Field, Piece, Shape},
+    secret::Secret,
     serde_json::{self, Value, json},
 };
 use std::collections::BTreeMap;
@@ -109,5 +110,15 @@ fn optional_array_items_and_map_values_are_nullable() {
     assert_eq!(
         map["additionalProperties"]["anyOf"][1],
         json!({"type": "null"})
+    );
+}
+
+#[test]
+fn a_secret_argument_is_a_write_only_string() {
+    const PIECES: &[Piece] = &[Piece::Shape(&Secret::SHAPE)];
+    const OUT: [u8; schema::len(PIECES)] = schema::render(PIECES);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&OUT).unwrap(),
+        json!({"type":"string","writeOnly":true})
     );
 }

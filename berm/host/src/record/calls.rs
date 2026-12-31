@@ -14,16 +14,18 @@ use crate::{
     state::store::Store,
 };
 use anyhow::Result;
-use berm::{Now, tape::Tape};
+use berm::{Now, Service, tape::Tape};
 use berm_api::{
     Meter, Output, digest,
     host::{
         Bucket, Call, CallInput, CallPage, CallStats, Caller, NestedCall, Outcome, REASON_MAX,
         ServiceCall, Source,
     },
+    schema,
 };
 use parking_lot::Mutex;
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, Transaction, named_params, params};
+use serde_json::Value;
 use std::{
     cmp::Reverse,
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -317,21 +319,32 @@ fn cut(reason: &str) -> String {
     reason.chars().take(REASON_MAX).collect()
 }
 
-/// What a run of `tool` of the image `digest` names ran with, `args` read as
-/// UTF-8 with invalid bytes replaced.
+/// What a run of `service`'s `tool` ran with, `args` read as UTF-8 with
+/// invalid bytes replaced. Values its schema marks `writeOnly` are redacted,
+/// and input that then does not parse is kept empty.
 pub(crate) fn ran_with(
+    service: &Service,
     tool: &str,
     args: &[u8],
     caller: Option<Caller>,
     client_key: Option<String>,
-    digest: &str,
 ) -> CallInput {
+    let spec = service.manifest.tools.iter().find(|spec| spec.name == tool);
+    let args = match spec {
+        Some(spec) if schema::secret(&spec.parameters) => serde_json::from_slice(args)
+            .map(|mut input: Value| {
+                schema::redact(&spec.parameters, &mut input);
+                input.to_string()
+            })
+            .unwrap_or_default(),
+        _ => String::from_utf8_lossy(args).into_owned(),
+    };
     CallInput {
         tool: tool.to_owned(),
-        args: String::from_utf8_lossy(args).into_owned(),
+        args,
         caller,
         client_key,
-        digest: digest::prefixed(digest),
+        digest: digest::prefixed(&service.digest),
     }
 }
 

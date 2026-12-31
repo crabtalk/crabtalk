@@ -79,6 +79,19 @@ Use `http::Request::new(method, url, headers, body).rotating().send()` to reques
 
 Declare `secret_resources = true` and the destination under `[http]` to use separately provisioned secret resources. On Cloud, an account owner grants a resource ID to a service for exact hosts. An authenticated call can use a resource owned by its account. Register a granted resource for schedules with `berm_lang::secret::bind(id, host)` in an authenticated write call. Scheduled calls require the binding and an active grant at the exact destination. Use `{secret:ID}` in HTTP headers or bodies; the host substitutes the value only when the grant and HTTP permission allow it. An absent or revoked grant refuses dispatch. Creating or rotating resources does not rebuild the service.
 
+A service can also save a secret one of its own users types, whether or not that user has a CrabTalk account:
+
+```rust
+#[tool(access = "public")]
+fn connect(shop: String, token: Secret) -> Result<()> {
+    let host = format!("{shop}.myshopify.com");
+    let id = secret::put(&shop, &token, &[&host])?;
+    Ok(set(&format!("shop/{shop}"), &id)?)
+}
+```
+
+`berm_lang::secret::put(name, value, hosts)` answers the ID for `{secret:ID}`. Each host is exact and must be within the `[http] fetch` permission. Any call of the service may use the secret, scheduled calls included, without `bind`; the service decides which user each ID belongs to. The secret is saved at once and stays when the call fails. `secret::remove(id)` deletes it, and a query can do neither. Take the value as `berm_lang::secret::Secret`: the input kept of a failed call then holds `[secret]` in its place, and so does a replay of that call. A `String` argument is kept as typed.
+
 HTTP credentials are substituted by the host at dispatch. Service code receives upstream response data, which can include credentials and can be retained on a replay tape.
 
 ## Stored values

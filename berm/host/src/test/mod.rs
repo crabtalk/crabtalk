@@ -18,7 +18,7 @@ pub use berm::User;
 use crate::{
     Installed,
     api::outside::Layers,
-    env::{Alone, Clock, Edges},
+    env::{Alone, Clock, Edges, Holder},
     fixture::Http,
     host::{self, Host},
     state::service,
@@ -263,16 +263,16 @@ impl TestHost {
 
     pub fn grant_resource(&self, service: &str, id: &str, host: &str, owner: &str, value: &str) {
         self.grant(service, id, host, value);
-        self.secrets
-            .owners
-            .lock()
-            .insert((service.into(), id.into(), host.into()), owner.into());
+        self.secrets.holders.lock().insert(
+            (service.into(), id.into(), host.into()),
+            Holder::Account(owner.into()),
+        );
     }
 
     pub fn revoke_resource(&self, service: &str, id: &str, host: &str) {
         let grant = (service.into(), id.into(), host.into());
         self.secrets.values.lock().remove(&grant);
-        self.secrets.owners.lock().remove(&grant);
+        self.secrets.holders.lock().remove(&grant);
     }
 
     /// Milliseconds since the Unix epoch, as the clock stands.
@@ -735,7 +735,7 @@ pub struct Given(Arc<Mutex<HashMap<String, Vec<u8>>>>);
 #[derive(Clone, Default)]
 pub struct Granted {
     values: Arc<Mutex<HashMap<Grant, String>>>,
-    owners: Arc<Mutex<HashMap<Grant, String>>>,
+    holders: Arc<Mutex<HashMap<Grant, Holder>>>,
 }
 
 /// A service, a secret and a host.

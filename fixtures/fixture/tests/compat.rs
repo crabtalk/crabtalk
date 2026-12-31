@@ -82,6 +82,8 @@ fn args(tool: &str) -> Value {
     let secret = format!("secret_{}", "0".repeat(32));
     match tool {
         "ask_note" => json!({"target": "fixture", "word": "w"}),
+        "remove_secret" => json!({"id": secret}),
+        "save_secret" => json!({"value": "key", "host": "127.0.0.1"}),
         "bind_secret" | "secret_owner" => json!({"id": secret, "host": "127.0.0.1"}),
         "echo" | "nest" => json!({"query": "hi"}),
         "fetch" | "flaky" | "reach" => json!({"url": URL}),

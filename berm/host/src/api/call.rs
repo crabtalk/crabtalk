@@ -670,7 +670,7 @@ impl<E: Env> Host<E> {
             outcome,
             invoked.as_ref().map_err(InRunLogs::reason),
             (outcome == Outcome::Failed)
-                .then(|| calls::ran_with(&tool, &kept, None, None, &deployed.digest)),
+                .then(|| calls::ran_with(&deployed, &tool, &kept, None, None)),
             (outcome == Outcome::Failed)
                 .then(|| recorder.tape())
                 .as_ref(),

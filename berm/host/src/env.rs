@@ -112,6 +112,16 @@ impl Peers for Alone {
     }
 }
 
+/// Who holds a runtime secret.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Holder {
+    /// The account that granted it, by ID: calls it makes and schedules it
+    /// bound may use it.
+    Account(String),
+    /// The service, which saved it itself: any of its calls may use it.
+    Service,
+}
+
 /// What `{secret:NAME}` in a fetch header stands for.
 pub trait Secrets: Send + Sync + 'static {
     /// The account that owns a deployment in this host's namespace.
@@ -127,14 +137,32 @@ pub trait Secrets: Send + Sync + 'static {
         host: &str,
     ) -> impl Future<Output = Result<Option<String>>> + Send;
 
-    /// Owner of a resource granted to this deployment and destination; no value.
-    fn resource_owner(
+    /// Who holds the resource `id` that `service` may send to `host`; no value.
+    fn holder(
         &self,
         _service: &str,
         _id: &str,
         _host: &str,
-    ) -> impl Future<Output = Result<Option<String>>> + Send {
+    ) -> impl Future<Output = Result<Option<Holder>>> + Send {
         async { Ok(None) }
+    }
+
+    /// Save a secret `service` holds itself for `hosts`, and answer its
+    /// resource ID. A [`Refused`] reaches the service.
+    fn put(
+        &self,
+        _service: &str,
+        _name: &str,
+        _value: &str,
+        _hosts: &[String],
+    ) -> impl Future<Output = Result<String>> + Send {
+        async { Err(Refused("this host saves no secrets for services".into()).into()) }
+    }
+
+    /// Delete the resource `id` that `service` saved, answering whether it
+    /// held one.
+    fn remove(&self, _service: &str, _id: &str) -> impl Future<Output = Result<bool>> + Send {
+        async { Err(Refused("this host saves no secrets for services".into()).into()) }
     }
 
     /// The names of the secrets provisioned for `service`.

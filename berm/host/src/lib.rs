@@ -20,7 +20,7 @@ pub use api::{
     serve::{Named, Scoped, router, scope_router},
 };
 pub use config::Config;
-pub use env::{Alone, Clock, Edges, Env, Images, Observe, Peers, Secrets, System};
+pub use env::{Alone, Clock, Edges, Env, Holder, Images, Observe, Peers, Secrets, System};
 pub use host::{Host, Installed, Restoring, discard};
 pub use images::Stored;
 pub use state::store::Store;

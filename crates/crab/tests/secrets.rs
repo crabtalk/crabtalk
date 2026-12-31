@@ -2,7 +2,7 @@
 //! only to their hosts, and still there when the file is opened again.
 
 use anyhow::Result;
-use berm_host::Secrets;
+use berm_host::{Holder, Secrets};
 use crabtalk::host::secrets::{FILE, Grants};
 use crabtalk_sdk::account::secret::{Create, Grant};
 
@@ -107,21 +107,18 @@ async fn runtime_resources_survive_restarts_and_grants_rotate_and_revoke_indepen
     );
     assert_eq!(
         store
-            .resource_owner("relay", &resource.id, "api.example.com")
-            .await?
-            .as_deref(),
-        Some("local")
+            .holder("relay", &resource.id, "api.example.com")
+            .await?,
+        Some(Holder::Account("local".into()))
     );
     assert_eq!(
         store
-            .resource_owner("other", &resource.id, "api.example.com")
+            .holder("other", &resource.id, "api.example.com")
             .await?,
         None
     );
     assert_eq!(
-        store
-            .resource_owner("relay", &resource.id, "evil.example")
-            .await?,
+        store.holder("relay", &resource.id, "evil.example").await?,
         None
     );
     assert!(store.rotate_resource(&resource.id, "rotated-key")?);
@@ -150,5 +147,33 @@ async fn runtime_resources_survive_restarts_and_grants_rotate_and_revoke_indepen
             .as_deref(),
         Some("old-key")
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_secret_a_service_saved_outlives_a_restart_and_goes_with_the_service() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join(FILE);
+    let host = "acme.example.com";
+    let grants = Grants::open(path.clone());
+    let id = grants.put("app", "Acme", "one", &[host.into()]).await?;
+    let kept = grants.put("other", "Acme", "two", &[host.into()]).await?;
+    assert!(grants.put("app", "Acme", "", &[host.into()]).await.is_err());
+    assert!(grants.resources()?.is_empty());
+
+    let grants = Grants::open(path);
+    assert_eq!(
+        grants.holder("app", &id, host).await?,
+        Some(Holder::Service)
+    );
+    assert_eq!(grants.grant("app", &id, host).await?, Some("one".into()));
+    assert_eq!(grants.grant("app", &id, "evil.example").await?, None);
+    assert_eq!(grants.holder("other", &id, host).await?, None);
+    assert!(!Secrets::remove(&grants, "other", &id).await?);
+
+    assert!(grants.forget("app")?);
+    assert_eq!(grants.grant("app", &id, host).await?, None);
+    assert!(Secrets::remove(&grants, "other", &kept).await?);
+    assert_eq!(grants.grant("other", &kept, host).await?, None);
     Ok(())
 }
