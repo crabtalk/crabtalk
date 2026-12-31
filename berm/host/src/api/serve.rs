@@ -349,8 +349,8 @@ struct Arguments {
     args: String,
 }
 
-/// Run one `query` tool, its argument object in `?args=`. The `ETag` is the
-/// service's commit count.
+/// Run one `query` tool, its argument object in `?args=`. The `ETag` changes
+/// with the service's shared data, image and vars, and with the caller.
 async fn query<E: Env>(
     State(host): State<Host<E>>,
     Extension(Named(service)): Extension<Named>,

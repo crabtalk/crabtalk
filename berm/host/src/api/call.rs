@@ -6,7 +6,7 @@ use crate::{
     env::{Env, Images},
     host::{self, Host},
     record::{calls, logs, meter, records, usage},
-    state::service,
+    state::service::{self, Revision},
     wake::table,
 };
 use axum::{body::Bytes, http::StatusCode};
@@ -188,8 +188,9 @@ impl<E: Env> Host<E> {
     pub async fn commits(&self, service: &str) -> Result<i64, Denied> {
         self.deployed(service)?;
         let (scope, name) = host::split(service);
-        service::commits(&self.store, scope, name)
+        Revision::read(&self.store, scope, name)
             .await?
+            .map(|revision| revision.commits)
             .ok_or_else(|| deny(StatusCode::NOT_FOUND, "no such service"))
     }
 

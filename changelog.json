@@ -18,7 +18,8 @@
       "crabtalk-sdk: Client::export takes the time to export from, and Client::ask_grant takes the permissions to ask for"
     ],
     "fixed": [
-      "A SQL statement with no parameters takes (), in a service's own database, in caller storage and in crabkit's neon"
+      "A SQL statement with no parameters takes (), in a service's own database, in caller storage and in crabkit's neon",
+      "The ETag of a GET on a query tool differs for each caller and changes when the service is deployed with other code or vars or its storage is restored, so one caller's cached answer is never confirmed for another; If-None-Match takes the W/ form a proxy may send back, and a list"
     ]
   },
   {

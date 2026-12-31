@@ -122,6 +122,10 @@ impl<E: Env> Restoring<'_, E> {
 
     pub async fn finish(self) {
         let (host, service) = (self.host, self.service.clone());
+        let (scope, name) = host::split(&service);
+        if let Err(error) = service::advance(&host.store, scope, name).await {
+            tracing::error!(service, %error, "counting the restore as a commit failed");
+        }
         drop(self);
         if let Err(error) = host.commits.watches.deployed(&service).await {
             tracing::error!(service, %error, "counting the restore for its watched data failed");

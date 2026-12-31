@@ -2,9 +2,10 @@
 
 use crate::{images::Stored, state::store::Store};
 use anyhow::Result;
-use berm::Write;
-use berm_api::{remix::Text, schedule as cron};
-use rusqlite::{OptionalExtension, Transaction, params};
+use axum::http::HeaderValue;
+use berm::{Client, Write};
+use berm_api::{digest, host::Caller, remix::Text, schedule as cron};
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use std::{
     collections::{BTreeMap, HashMap},
     path::{Path, PathBuf},
@@ -107,16 +108,70 @@ pub(crate) async fn scoped(store: &Store, scope: &str) -> Result<HashMap<String,
         .await
 }
 
-/// `scope/name`'s commit count, if it exists.
-pub(crate) async fn commits(store: &Store, scope: &str, name: &str) -> Result<Option<i64>> {
-    let (scope, name) = (scope.to_owned(), name.to_owned());
-    store
-        .read(move |conn| {
-            conn.prepare_cached("SELECT commits FROM services WHERE scope = ?1 AND name = ?2")?
-                .query_row(params![scope, name], |row| row.get(0))
+/// What a service's queries read, as of one commit.
+pub(crate) struct Revision {
+    pub commits: i64,
+    storage_id: String,
+    vars: String,
+}
+
+impl Revision {
+    /// `scope/name`'s, if it exists.
+    pub(crate) async fn read(store: &Store, scope: &str, name: &str) -> Result<Option<Self>> {
+        let (scope, name) = (scope.to_owned(), name.to_owned());
+        store
+            .read(move |conn| {
+                conn.prepare_cached(
+                    "SELECT commits, storage_id, vars FROM services WHERE scope = ?1 AND name = ?2",
+                )?
+                .query_row(params![scope, name], |row| {
+                    Ok(Self {
+                        commits: row.get(0)?,
+                        storage_id: row.get(1)?,
+                        vars: row.get(2)?,
+                    })
+                })
                 .optional()
-        })
-        .await
+            })
+            .await
+    }
+
+    /// The `ETag` of what the image `image` answers `caller` at this revision:
+    /// a guest reads who called it and from where.
+    pub(crate) fn tag(
+        &self,
+        image: &str,
+        caller: Option<&Caller>,
+        client: &Client,
+    ) -> Result<HeaderValue> {
+        let read = serde_json::to_vec(&(
+            self.commits,
+            &self.storage_id,
+            &self.vars,
+            image,
+            caller,
+            client.key.as_deref(),
+            client.ip,
+        ))?;
+        Ok(HeaderValue::from_str(&format!(
+            "\"{}\"",
+            digest::hex(&read)
+        ))?)
+    }
+}
+
+/// Advance `scope/name`'s commit count for data replaced outside a commit.
+pub(crate) async fn advance(store: &Store, scope: &str, name: &str) -> Result<()> {
+    let (scope, name) = (scope.to_owned(), name.to_owned());
+    store.run(move |conn| count(conn, &scope, &name)).await
+}
+
+fn count(conn: &Connection, scope: &str, name: &str) -> rusqlite::Result<()> {
+    conn.prepare_cached(
+        "UPDATE services SET commits = commits + 1 WHERE scope = ?1 AND name = ?2",
+    )?
+    .execute(params![scope, name])?;
+    Ok(())
 }
 
 /// Point `scope/name` at a new version, creating the service on its first
@@ -351,8 +406,7 @@ pub(crate) fn commit(
     name: &str,
     writes: &[Write],
 ) -> rusqlite::Result<()> {
-    tx.prepare_cached("UPDATE services SET commits = commits + 1 WHERE scope = ?1 AND name = ?2")?
-        .execute(params![scope, name])?;
+    count(tx, scope, name)?;
     let mut upsert = tx.prepare_cached(
         "INSERT INTO service_state (scope, name, key, value) VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT (scope, name, key) DO UPDATE SET value = excluded.value",

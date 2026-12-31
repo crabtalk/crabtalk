@@ -6,7 +6,7 @@ use crate::{
     env::Env,
     host::{self, Host, Inner},
     record::{calls, usage},
-    state::{caller as storage, service, watch},
+    state::{caller as storage, service::Revision, watch},
 };
 use axum::{
     body::Bytes,
@@ -295,12 +295,16 @@ impl<E: Env> Host<E> {
             return Err(Failure::from(Busy::Calls).into());
         };
         if query && !headers.contains_key(header::CACHE_CONTROL) {
-            let commits = service::commits(&self.store, scope, name)
+            let tag = Revision::read(&self.store, scope, name)
                 .await?
-                .ok_or_else(|| deny(StatusCode::NOT_FOUND, "no such service"))?;
-            let tag = HeaderValue::from_str(&format!("\"{commits}\""))
-                .expect("a number is a header value");
-            let unchanged = conditions.get(header::IF_NONE_MATCH) == Some(&tag);
+                .ok_or_else(|| deny(StatusCode::NOT_FOUND, "no such service"))?
+                .tag(&deployed.digest, caller.as_ref(), &client)?;
+            let unchanged = conditions
+                .get_all(header::IF_NONE_MATCH)
+                .iter()
+                .flat_map(|tags| tags.as_bytes().split(|byte| *byte == b','))
+                .map(|held| held.trim_ascii())
+                .any(|held| held == b"*" || tag == held.strip_prefix(b"W/").unwrap_or(held));
             headers.insert(header::ETAG, tag);
             if unchanged {
                 return Ok(Called {

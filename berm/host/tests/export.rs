@@ -226,6 +226,7 @@ async fn a_restore_puts_older_data_under_a_running_service() -> Result<()> {
     host.call("keeper", "put", br#"{"word":"before"}"#).await?;
     let older = host.host.export("keeper").await?;
     host.call("keeper", "put", br#"{"word":"after"}"#).await?;
+    let commits = host.host.commits("keeper").await?;
     let id = host.host.restorable("keeper").await?;
     let staged = host.host.staged("keeper");
     std::fs::copy(older.path(), &staged)?;
@@ -241,6 +242,7 @@ async fn a_restore_puts_older_data_under_a_running_service() -> Result<()> {
     host.host.databases.replace("keeper", &staged)?;
     restoring.finish().await;
 
+    assert!(host.host.commits("keeper").await? > commits);
     assert_eq!(host.call_json("keeper", "count", json!({})).await?, 1);
     host.call("keeper", "put", br#"{"word":"again"}"#).await?;
     assert_eq!(host.call_json("keeper", "count", json!({})).await?, 2);

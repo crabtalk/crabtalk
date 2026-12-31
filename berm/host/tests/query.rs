@@ -115,3 +115,53 @@ async fn conditional_queries_use_the_same_tool_admission_as_other_queries() -> R
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn a_tag_holds_for_one_caller_until_what_it_reads_changes() -> Result<()> {
+    let host = TestHost::open(0).await?;
+    let mut image = fixture::image("berm-fixture")?;
+    host.deploy("service", &image).await?;
+    let router = router(host.host.clone()).layer(Extension(Named("service".into())));
+    let ask = async |id: &str, held: &str| -> Result<(StatusCode, String)> {
+        let caller: Caller = serde_json::from_value(json!({"id": id}))?;
+        let request = Request::get("/tools/peek?args=%7B%7D")
+            .header(header::IF_NONE_MATCH, held)
+            .extension(caller)
+            .body(Body::empty())?;
+        let response = router.clone().oneshot(request).await?;
+        let tag = response.headers()[header::ETAG].to_str()?.to_owned();
+        Ok((response.status(), tag))
+    };
+
+    let (_, alice) = ask("alice", "\"none\"").await?;
+    let (status, bob) = ask("bob", &alice).await?;
+    assert_eq!(status, StatusCode::OK);
+    assert_ne!(alice, bob);
+    for held in [
+        alice.clone(),
+        format!("W/{alice}"),
+        format!("{bob}, W/{alice}"),
+    ] {
+        assert_eq!(
+            ask("alice", &held).await?,
+            (StatusCode::NOT_MODIFIED, alice.clone())
+        );
+    }
+
+    host.call("service", "note", br#"{"word":"written"}"#)
+        .await?;
+    let (status, written) = ask("alice", &alice).await?;
+    assert_eq!(status, StatusCode::OK);
+
+    host.deploy_with_vars("service", &image, &[("greeting", "hi")])
+        .await?;
+    let (status, set) = ask("alice", &written).await?;
+    assert_eq!(status, StatusCode::OK);
+
+    image.extend([0, 2, 1, b'x']);
+    host.deploy_with_vars("service", &image, &[("greeting", "hi")])
+        .await?;
+    let (status, _) = ask("alice", &set).await?;
+    assert_eq!(status, StatusCode::OK);
+    Ok(())
+}
