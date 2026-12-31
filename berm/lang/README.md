@@ -82,7 +82,7 @@ Declare `secret_resources = true` and the destination under `[http]` to use sepa
 A service can also save a secret one of its own users types, whether or not that user has a CrabTalk account:
 
 ```rust
-#[tool(access = "public")]
+#[tool]
 fn connect(shop: String, token: Secret) -> Result<()> {
     let host = format!("{shop}.myshopify.com");
     let id = secret::put(&shop, &token, &[&host])?;
