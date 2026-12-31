@@ -285,7 +285,7 @@ enum CallCommand {
         /// Only calls of this tool.
         #[arg(long)]
         tool: Option<String>,
-        /// Only calls that ended so: done, failed, denied or refused.
+        /// Only calls that ended so: done, unchanged, failed, denied or refused.
         #[arg(long)]
         outcome: Option<String>,
         #[arg(long, default_value_t = 20)]

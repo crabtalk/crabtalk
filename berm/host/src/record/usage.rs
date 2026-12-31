@@ -186,32 +186,30 @@ pub(crate) fn window(now: i64) -> Range<i32> {
 }
 
 /// `scope/name`'s usage on `days`, counted from the Unix epoch, as written and
-/// in `unsaved`, one row per item, caller and outcome, of one item and outcome
-/// when `of` names them. A service caller keeps its deployment address; an account keeps its id.
+/// in `unsaved`, one row per item, caller and outcome, of one item
+/// when `of` names it. A service caller keeps its deployment address; an account keeps its id.
 pub(crate) async fn read(
     store: &Store,
     scope: &str,
     name: &str,
-    of: Option<(Kind, &str, Outcome)>,
+    of: Option<(Kind, &str)>,
     days: Range<i32>,
     unsaved: Unflushed<Used>,
 ) -> Result<Vec<Usage>> {
-    let (kind, item, outcome) = of.map_or((None, None, None), |(kind, item, outcome)| {
-        (Some(kind), Some(item.to_owned()), Some(outcome))
-    });
+    let (kind, item) = of.map(|(kind, item)| (kind, item.to_owned())).unzip();
     let (scope, name) = (scope.to_owned(), name.to_owned());
     store
         .read(move |conn| {
             let mut statement = conn.prepare(
                 "SELECT kind, item, source, caller, outcome, SUM(calls), MAX(last)
                    FROM service_usage
-                  WHERE scope = ?1 AND name = ?2 AND day >= ?3 AND day < ?7
-                    AND (?4 IS NULL OR (kind = ?4 AND item = ?5 AND outcome = ?6))
+                  WHERE scope = ?1 AND name = ?2 AND day >= ?3 AND day < ?6
+                    AND (?4 IS NULL OR (kind = ?4 AND item = ?5))
                   GROUP BY kind, item, source, caller, outcome
                   ORDER BY kind, item, MAX(last) DESC",
             )?;
             let rows = statement.query_map(
-                params![scope, name, days.start, kind, item, outcome, days.end],
+                params![scope, name, days.start, kind, item, days.end],
                 |row| {
                     let source = row.get(2)?;
                     Ok(Usage {
@@ -244,8 +242,7 @@ pub(crate) async fn read(
             for used in unsaved.resolve(conn)? {
                 if !days.contains(&used.day)
                     || kind.is_some_and(|kind| {
-                        (kind, item.as_deref(), outcome)
-                            != (used.kind, Some(used.item.as_str()), Some(used.outcome))
+                        (kind, item.as_deref()) != (used.kind, Some(used.item.as_str()))
                     })
                 {
                     continue;

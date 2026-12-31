@@ -15,6 +15,7 @@
       "crab site replaces crab app: each command takes a website's name or ID, crab site update takes a new name with --name and keeps the old one without it, and crab site create prints the ID its pages send as X-App",
       "crab key ask takes its reason with --for in place of --context, which clashed with the flag that picks a context",
       "On CrabTalk, a service's own address and that of a service calling it start with the owner's handle in place of the account's ID. A handle can change, so store and compare account",
+      "A GET on a query tool answered 304 is a run that ended unchanged: crab call ls lists it, it counts as one call on CrabTalk, and it uses no CPU, memory or rows",
       "crabtalk-sdk: Client::export takes the time to export from, and Client::ask_grant takes the permissions to ask for"
     ],
     "fixed": [

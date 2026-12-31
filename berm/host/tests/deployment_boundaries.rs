@@ -1,5 +1,5 @@
 use anyhow::Result;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode, header};
 use berm_abi::{ABI_SECTION, SERVICE_SECTION};
 use berm_api::{
     Image, Output,
@@ -9,22 +9,27 @@ use berm_build::fixture;
 use berm_host::{Denied, test::TestHost};
 use serde_json::{Value, json};
 
+/// `image` with `tool` removed.
+fn without(image: &[u8], tool: &str) -> Result<Vec<u8>> {
+    let records: Vec<_> =
+        serde_json::Deserializer::from_slice(Image(image).section(ABI_SECTION)?.unwrap())
+            .into_iter::<Value>()
+            .collect::<Result<_, _>>()?;
+    let kept: Vec<u8> = records
+        .iter()
+        .filter(|record| record["tool"]["name"] != tool)
+        .map(serde_json::to_vec)
+        .collect::<Result<Vec<_>, _>>()?
+        .concat();
+    Ok(Image(image).replace_section(ABI_SECTION, &kept)?)
+}
+
 #[tokio::test]
 async fn breaking_deploy_counts_successful_usage_for_thirty_days_even_in_a_group() -> Result<()> {
     const DAY: u64 = 86_400_000;
     let host = TestHost::open(100 * DAY).await?;
     let old = fixture::image("berm-fixture")?;
-    let records: Vec<_> =
-        serde_json::Deserializer::from_slice(Image(&old).section(ABI_SECTION)?.unwrap())
-            .into_iter::<Value>()
-            .collect::<Result<_, _>>()?;
-    let removed: Vec<u8> = records
-        .iter()
-        .filter(|r| r["tool"]["name"] != "note")
-        .map(serde_json::to_vec)
-        .collect::<Result<Vec<_>, _>>()?
-        .concat();
-    let new = Image(&old).replace_section(ABI_SECTION, &removed)?;
+    let new = without(&old, "note")?;
     let deploy = |image| {
         [
             ("a", image, DATABASE_SIZE),
@@ -55,6 +60,35 @@ async fn breaking_deploy_counts_successful_usage_for_thirty_days_even_in_a_group
     assert!(denied.to_string().contains("note"), "{denied:#}");
     host.advance(DAY);
     host.deploy_set("group", &deploy(&new)).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn breaking_deploy_counts_a_caller_whose_answers_never_changed() -> Result<()> {
+    const DAY: u64 = 86_400_000;
+    let host = TestHost::open(100 * DAY).await?;
+    let image = fixture::image("berm-fixture")?;
+    host.deploy("acct/service", &image).await?;
+    let caller: Caller = serde_json::from_value(json!({"id":"customer"}))?;
+    let peek = |headers| {
+        let (args, caller) = (b"{}".to_vec(), Some(caller.clone()));
+        host.host
+            .outside("acct/service", "peek", true, args, caller, headers)
+    };
+    let mut headers = peek(HeaderMap::new()).await?.headers;
+    let tag = headers.remove(header::ETAG).unwrap();
+    host.advance(40 * DAY);
+    peek(HeaderMap::from_iter([(header::IF_NONE_MATCH, tag)])).await?;
+
+    let denied = host
+        .deploy_checked("acct/service", &without(&image, "peek")?)
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(
+        denied.downcast_ref::<Denied>().unwrap().status,
+        StatusCode::CONFLICT
+    );
     Ok(())
 }
 

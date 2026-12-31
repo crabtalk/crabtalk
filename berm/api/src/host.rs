@@ -514,6 +514,9 @@ pub enum Source {
 #[serde(rename_all = "lowercase")]
 pub enum Outcome {
     Done,
+    /// The host answered that nothing changed since the caller's `ETag`,
+    /// without running the tool.
+    Unchanged,
     Failed,
     /// The tool refused the call: its caller, or what it asked.
     Denied,
@@ -530,6 +533,11 @@ impl Outcome {
             (Output::Failed(_), true) => Self::Denied,
             (Output::Failed(_), false) => Self::Failed,
         }
+    }
+
+    /// Whether the caller got what it asked for.
+    pub fn answered(self) -> bool {
+        matches!(self, Self::Done | Self::Unchanged)
     }
 }
 

@@ -2,9 +2,12 @@ use anyhow::Result;
 use axum::{
     Extension,
     body::{Body, to_bytes},
-    http::{Request, StatusCode, header},
+    http::{HeaderMap, Request, StatusCode, header},
 };
-use berm_api::host::Caller;
+use berm_api::{
+    Meter,
+    host::{Caller, METER, Outcome},
+};
 use berm_build::fixture;
 use berm_host::{CalledOutcome, Layers, Named, Outside, deny, router, test::TestHost};
 use serde_json::json;
@@ -58,10 +61,15 @@ async fn conditional_queries_use_the_same_tool_admission_as_other_queries() -> R
         .await?;
     assert_eq!(cached.status(), StatusCode::NOT_MODIFIED);
     assert_eq!(cached.headers()[header::ETAG], tag);
-    assert!(!cached.headers().contains_key(berm_api::host::METER));
+    let meter: Meter = serde_json::from_slice(cached.headers()[METER].as_bytes())?;
+    let run = Meter {
+        runs: 1,
+        ..Meter::default()
+    };
+    assert_eq!(meter, run);
     assert!(to_bytes(cached.into_body(), 1024).await?.is_empty());
 
-    let mut headers = axum::http::HeaderMap::new();
+    let mut headers = HeaderMap::new();
     headers.insert(header::IF_NONE_MATCH, tag.clone());
     let cached = host
         .host
@@ -163,5 +171,47 @@ async fn a_tag_holds_for_one_caller_until_what_it_reads_changes() -> Result<()> 
         .await?;
     let (status, _) = ask("alice", &set).await?;
     assert_eq!(status, StatusCode::OK);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_unchanged_answer_is_a_run_that_used_nothing() -> Result<()> {
+    let host = TestHost::open(0).await?;
+    let image = fixture::image("berm-fixture")?;
+    host.deploy("acct/service", &image).await?;
+    let caller: Caller = serde_json::from_value(json!({"id": "alice"}))?;
+    let ask = |headers| {
+        let args = b"{}".to_vec();
+        host.host.outside(
+            "acct/service",
+            "peek",
+            true,
+            args,
+            Some(caller.clone()),
+            headers,
+        )
+    };
+    let first = ask(HeaderMap::new()).await?;
+    let held = HeaderMap::from_iter([(header::IF_NONE_MATCH, first.headers[header::ETAG].clone())]);
+    ask(held).await?;
+
+    let page = serde_json::from_value(json!({"outcome": "unchanged"}))?;
+    let (calls, _) = host.host.calls("acct/service", page).await?;
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].tool, "peek");
+    assert_eq!(calls[0].caller, "alice");
+    assert_eq!(calls[0].reason, None);
+    let used = calls[0].meter.unwrap();
+    assert_eq!((used.runs, used.calls, used.cpu), (1, 0, 0));
+
+    let uses = host.host.usage("acct/service", None).await?;
+    let ended = |outcome| {
+        uses.iter()
+            .find(|used| used.outcome == outcome)
+            .unwrap()
+            .calls
+    };
+    assert_eq!(ended(Outcome::Done), 1);
+    assert_eq!(ended(Outcome::Unchanged), 1);
     Ok(())
 }

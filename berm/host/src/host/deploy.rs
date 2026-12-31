@@ -13,11 +13,10 @@ use berm_api::{
     Deps, Manifest, Surface,
     host::{
         Breaking, Broken, Checked, Deploy, Kind, LastUse, MAX_DATABASE_SIZE, MIN_DATABASE_SIZE,
-        Outcome,
     },
     schedule as cron, storage,
 };
-use std::{path::Path, sync::Arc};
+use std::{collections::HashSet, path::Path, sync::Arc};
 use tokio::{fs, task};
 
 /// The error code for a var name or value the deployment refuses.
@@ -45,7 +44,7 @@ impl<E: Env> Host<E> {
     /// Run the index entry `deploy` names as `service`. Refused when it
     /// needs a syscall this host does not serve, or, unless `force`, when it
     /// breaks a public tool or event of the service
-    /// it replaces that a caller used, with a call that was done, in the last
+    /// it replaces that a caller used, with a call that was answered, in the last
     /// [`usage::WINDOW`] days, but by the services `exempt` names. Refused too
     /// when its `size` is outside
     /// [`MIN_DATABASE_SIZE`]..=[`MAX_DATABASE_SIZE`] or below what its
@@ -553,7 +552,7 @@ impl<E: Env> Host<E> {
     }
 
     /// How `manifest` breaks a public tool or event of `current`, the service
-    /// `service` runs, that a caller used, with a call that was done, in the
+    /// `service` runs, that a caller used, with a call that was answered, in the
     /// last [`usage::WINDOW`] days, with each caller and its last call.
     async fn broken(
         &self,
@@ -565,10 +564,10 @@ impl<E: Env> Host<E> {
         let mut breaks = Vec::new();
         for broken in current.manifest.breaks(manifest) {
             let of = match &broken.surface {
-                Surface::Tool(tool) => (Kind::Tool, tool.as_str(), Outcome::Done),
-                Surface::Event(event) => (Kind::Event, event.as_str(), Outcome::Done),
+                Surface::Tool(tool) => (Kind::Tool, tool.as_str()),
+                Surface::Event(event) => (Kind::Event, event.as_str()),
             };
-            let callers = usage::read(
+            let used = usage::read(
                 &self.store,
                 scope,
                 name,
@@ -577,6 +576,13 @@ impl<E: Env> Host<E> {
                 self.usage.unsaved(service),
             )
             .await?;
+            let mut named = HashSet::new();
+            let callers: Vec<_> = used
+                .into_iter()
+                .filter(|used| {
+                    used.outcome.answered() && named.insert((used.source, used.caller.clone()))
+                })
+                .collect();
             if callers.is_empty() {
                 continue;
             }

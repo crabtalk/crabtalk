@@ -4,6 +4,7 @@
 use crate::{
     Denied, InRunLogs, deny,
     env::Env,
+    execution::Invoked,
     host::{self, Host, Inner},
     record::{calls, usage},
     state::{caller as storage, service::Revision, watch},
@@ -23,7 +24,7 @@ use berm_api::{
 use std::{
     future::Future,
     pin::Pin,
-    sync::Weak,
+    sync::{Arc, Weak},
     task::{Context, Poll},
 };
 use tower::{
@@ -222,6 +223,36 @@ impl<E: Env> Host<E> {
         denied
     }
 
+    /// Record a query answered without running `tool`: a run that used nothing.
+    fn unchanged(&self, service: &str, tool: &str, caller: Option<&Caller>) -> Meter {
+        let (source, who) = counted(caller);
+        let meter = Meter {
+            runs: 1,
+            ..Meter::default()
+        };
+        self.meters.record(service, tool, meter);
+        self.usage
+            .record(service, Kind::Tool, tool, source, who, Outcome::Unchanged);
+        self.calls.record(
+            service,
+            self.calls.start(),
+            tool,
+            source,
+            who,
+            Outcome::Unchanged,
+            Ok(&Invoked {
+                result: Output::Done(String::new()),
+                denied: false,
+                meter,
+                own: Meter::default(),
+                nested: Arc::from([]),
+            }),
+            None,
+            None,
+        );
+        meter
+    }
+
     /// The bottom of the layers: a call the layers let through, run.
     async fn run(&self, call: Call) -> Result<Called, Denied> {
         let Call {
@@ -307,6 +338,10 @@ impl<E: Env> Host<E> {
                 .any(|held| held == b"*" || tag == held.strip_prefix(b"W/").unwrap_or(held));
             headers.insert(header::ETAG, tag);
             if unchanged {
+                metered(
+                    &mut headers,
+                    &self.unchanged(&service, &tool, caller.as_ref()),
+                );
                 return Ok(Called {
                     headers,
                     outcome: CalledOutcome::NotModified,
@@ -406,11 +441,7 @@ impl<E: Env> Host<E> {
             failed.then(|| input(&kept)),
             failed.then(|| recorder.tape()).as_ref(),
         );
-        headers.insert(
-            HeaderName::from_static(wire::METER),
-            HeaderValue::from_str(&serde_json::to_string(&invoked.meter).expect("a meter is JSON"))
-                .expect("JSON of numbers is a header value"),
-        );
+        metered(&mut headers, &invoked.meter);
         if deployed
             .manifest
             .tools
@@ -471,4 +502,13 @@ fn counted(caller: Option<&Caller>) -> (Source, &str) {
         Some(caller) => (Source::Account, &caller.id),
         None => (Source::Anonymous, ""),
     }
+}
+
+/// Tell the caller what its call used.
+fn metered(headers: &mut HeaderMap, used: &Meter) {
+    headers.insert(
+        HeaderName::from_static(wire::METER),
+        HeaderValue::from_str(&serde_json::to_string(used).expect("a meter is JSON"))
+            .expect("JSON of numbers is a header value"),
+    );
 }

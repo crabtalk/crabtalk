@@ -21,7 +21,7 @@ pub fn run(
         return Ok(());
     }
     println!(
-        "{:<20}  {:<20}  {:<8}  {:>8}  {:<28}  COST",
+        "{:<20}  {:<20}  {:<9}  {:>8}  {:<28}  COST",
         "AT", "TOOL", "OUTCOME", "MS", "CALLER"
     );
     for costed in &calls {
@@ -32,7 +32,7 @@ pub fn run(
             .and_then(|micros| micros.parse::<f64>().ok())
             .map_or_else(|| "-".to_owned(), format::usd);
         println!(
-            "{:<20}  {:<20}  {:<8}  {:>8}  {:<28}  {cost}",
+            "{:<20}  {:<20}  {:<9}  {:>8}  {:<28}  {cost}",
             format::instant(call.at),
             call.tool,
             call.outcome,
