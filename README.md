@@ -5,7 +5,7 @@
 [![Docs](https://img.shields.io/badge/docs-crabtalk.ai-blue)](https://crabtalk.ai/docs)
 [![Discord](https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white)](https://discord.gg/yGZDYnwbx6)
 
-Make MCP Apps your agents share. Ask your AI for an app in plain words: it writes the app and puts it online on [CrabTalk](https://crabtalk.ai), and you use that same app, with the same data, from ChatGPT, Claude, Cursor and every other AI you have. Hosting, storage, sign-in, secrets and schedules are included.
+Make MCP Apps your agents share. Ask a coding agent for an app in plain words: it writes, tests and puts it online on [CrabTalk](https://crabtalk.ai) with `crab`, and you open that same app, with the same data, from ChatGPT, Claude, Grok, Cursor and every other AI you have via `https://mcp.crabtalk.ai`. Hosting, storage, sign-in, secrets and schedules are included.
 
 This repository is the open-source part of CrabTalk: `crab`, the command that builds, tests and deploys apps, and the runtime that runs them, on your machine or on CrabTalk Cloud.
 
@@ -81,7 +81,7 @@ crab deploy
 
 - [Documentation](https://crabtalk.ai/docs): guides for writing, running and deploying services.
 - [Self-hosting](https://crabtalk.ai/docs/platform/self-hosting): run services with crab on your own machines.
-- [Pricing](https://crabtalk.ai/pricing) and [comparisons](https://crabtalk.ai/compare): plan limits, rates and platform benchmarks.
+- [Pricing](https://crabtalk.ai/pricing) and [comparisons](https://crabtalk.ai/compare): Free ($0/mo, 50,000 calls, 128 MB storage, no card), Pro ($10/mo, 1M calls, 5 GB), Max ($100/mo, 16M shared calls, 25 GB); pay as you go past paid plans is $0.45/1M calls, $0.02/1,000s CPU, $0.045/GB-hr memory, $0.001/1M rows read, and $0.50/1M rows written.
 
 ## Development
 

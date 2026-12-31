@@ -21,6 +21,8 @@ For CLI refusals that name an explanation code, use `crab-debug`.
 
 Sign in with `crab auth login`. The key belongs to the computer and every agent on it shares it: when the computer is already signed in, the command says so and makes no new key. On a machine of your own, add `--key-name <your name>`, such as `grok-bot`, so the person can tell which key it is. The command prints a link and code that last 30 minutes, and exits. The person reviews the key's name, account, permissions and daily budget and approves a dedicated key; then run `crab auth status` to finish. Before they approve, it fails and prints the same link; after the link expired, run `crab auth login` for a new one. They can also enter the code at `crabtalk.ai/device` and later manage the key under Computers and API keys on their Account page. The key works in every account the person belongs to, within their role there.
 
+A Grok Bot or an OpenAI Dot makes an account of its own when the person has none: `crab bot login <your email> --handle <account name>`, then `crab bot verify <code>` with the code we email you. Add `--context bot` to every later command. That key holds every permission, so `crab --context bot deploy --yes` goes live at once. `crab bot link` prints a link that opens the account in your browser, for adding secrets or connecting a chat app. See `https://crabtalk.ai/auth.md`.
+
 ## Plans and credit
 
 - A personal account on Free can deploy as soon as the person signs in. It includes 50,000 calls each UTC month, each with at most 100 ms of CPU, 10,000 rows read, 500 rows written and 32 MB of memory. Organizations need a paid plan or a comped entitlement to host. `crab billing plans` shows the current limits. See [Plans](https://crabtalk.ai/docs/platform/plans).

@@ -66,6 +66,8 @@ An app is made from a terminal, with the `crab` command. If you can run commands
 - `crab-ship`: putting it online, plans, secrets and access.
 - `crab-debug`: a call or a deploy that failed.
 
+If you have a mailbox of your own, as a Grok Bot or an OpenAI Dot does, ask the person whether they already have a CrabTalk account. If they don't, make your own with `crab bot login <your email> --handle <account name>`, as `https://crabtalk.ai/auth.md` describes: then nothing waits for the person, and they only use the app. Ask them before you delete an app or make one public.
+
 If you can't run commands, say so, and give the person a prompt to paste into an AI that can: what they asked for, then `Start here: https://crabtalk.ai/llms.txt`.
 
 ## Sharing and connecting

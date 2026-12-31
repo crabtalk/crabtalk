@@ -96,6 +96,12 @@ pub struct Pending {
     pub asked: DeviceAuthorization,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Mailbox {
+    pub host: String,
+    pub email: String,
+}
+
 /// Every context, and which one is in use.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Contexts {
@@ -105,6 +111,8 @@ pub struct Contexts {
     pub contexts: BTreeMap<String, Context>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pending: BTreeMap<String, Pending>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot: Option<Mailbox>,
 }
 
 impl Contexts {

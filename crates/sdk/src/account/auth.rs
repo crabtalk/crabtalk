@@ -64,6 +64,12 @@ pub struct LinkResponse {
 
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BrowserLink {
+    pub url: String,
+}
+
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", schema(as = AuthStatus))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Status {

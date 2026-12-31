@@ -60,7 +60,7 @@ Both print a link for a person to approve, and exit. Run `crab auth login` again
 
 | File | Written by | Override |
 |---|---|---|
-| `~/.crab/contexts.toml` | `crab auth login`, `crab context` | `CRAB_CONFIG` names the directory |
+| `~/.crab/contexts.toml` | `crab auth login`, `crab bot`, `crab context` | `CRAB_CONFIG` names the directory |
 | `~/.config/crab/node.toml` | you; no command writes it | `--config-file` |
 | `~/.local/share/crab/`: `node.db`, `node.log`, `images/`, `databases/`, `cache/` | the node | `--data-root`, or `data_root` in `node.toml` |
 | `~/.cache/crab/release.json` (`%LOCALAPPDATA%\crab\release.json` on Windows) | the update check | `XDG_CACHE_HOME` |

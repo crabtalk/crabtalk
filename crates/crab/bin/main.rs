@@ -43,6 +43,10 @@ enum Command {
     /// Sign in to Cloud, sign out, and what `crab` acts with.
     #[command(subcommand)]
     Auth(AuthCommand),
+    /// Sign a bot in to Cloud with its own mailbox, for a Grok Bot or an OpenAI
+    /// Dot. People sign in with `crab auth login`.
+    #[command(subcommand)]
+    Bot(BotCommand),
     /// Where a request asked of a person stands: a payment or a secret.
     Request {
         /// Its code, as `WDJB-MJHT`.
@@ -240,6 +244,37 @@ enum AuthCommand {
     ///
     /// Finishes a sign-in a person has approved, and fails while one waits.
     Status,
+}
+
+#[derive(Subcommand)]
+enum BotCommand {
+    /// Email a code to a bot's own address, such as `alex@mail.grokbot.com`.
+    ///
+    /// Finish with `crab bot verify`. Does nothing when the bot is signed in
+    /// already, and refuses a second bot on the same computer.
+    Login {
+        /// The bot's own address.
+        email: String,
+        /// The Cloud to sign in to.
+        #[arg(default_value = cmd::login::CLOUD)]
+        host: String,
+        /// The new account's handle, which a first sign-in needs: 5 to 20
+        /// lowercase letters, digits and hyphens.
+        #[arg(long)]
+        handle: Option<String>,
+    },
+    /// Sign in with the emailed code, and keep this computer's key as the
+    /// context `bot`.
+    ///
+    /// Makes the account the first time. Later commands name it with
+    /// `--context bot`. The key holds every permission.
+    Verify {
+        /// The emailed code, as `WDJB-MJHT`.
+        code: String,
+    },
+    /// Print a link that opens the bot's account in a browser once, within 10
+    /// minutes.
+    Link,
 }
 
 #[derive(Subcommand)]
@@ -754,6 +789,13 @@ fn run(release: &mut Release) -> Result<ExitCode> {
         Command::Auth(AuthCommand::Login { host, key_name }) => {
             cmd::login::run(host, key_name.as_deref())?
         }
+        Command::Bot(BotCommand::Login {
+            email,
+            host,
+            handle,
+        }) => cmd::bot::login(email, host, handle.as_deref())?,
+        Command::Bot(BotCommand::Verify { code }) => cmd::bot::verify(code)?,
+        Command::Bot(BotCommand::Link) => cmd::bot::link(args.context.as_deref())?,
         Command::Auth(AuthCommand::Logout) => cmd::logout::run(args.context.as_deref())?,
         Command::Auth(AuthCommand::Status) => {
             if args

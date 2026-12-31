@@ -36,11 +36,14 @@ enum Answer {
 /// keeps the key.
 pub fn run(host: &str, key: Option<&str>) -> Result<()> {
     let host = host.trim_end_matches('/');
-    if signed_in(host)? {
+    let mut contexts = Contexts::load()?;
+    if let Some(who) = signed_in(&contexts, CONTEXT, host)? {
+        contexts.current = Some(CONTEXT.to_owned());
+        contexts.save()?;
+        eprintln!("already signed in as {who}, as context {CONTEXT}; no new key is needed");
         return Ok(());
     }
     let client = Client::new(host);
-    let mut contexts = Contexts::load()?;
     let kept = contexts
         .pending
         .get(CONTEXT)
@@ -49,7 +52,7 @@ pub fn run(host: &str, key: Option<&str>) -> Result<()> {
     let mut key = key.map_or_else(computer, str::to_owned);
     if let Some(kept) = kept {
         match poll(&client, &kept.asked)? {
-            Answer::Signed(signed) => return keep(host, signed),
+            Answer::Signed(signed) => return finished(&mut contexts, host, signed),
             Answer::Pending => {
                 eprintln!("nobody has approved this sign-in yet");
                 hand_over(&kept);
@@ -86,7 +89,7 @@ pub fn finish() -> Result<()> {
         return Ok(());
     };
     match poll(&Client::new(&kept.host), &kept.asked)? {
-        Answer::Signed(signed) => keep(&kept.host, signed),
+        Answer::Signed(signed) => finished(&mut contexts, &kept.host, signed),
         Answer::Pending => bail!(
             "nobody has approved this sign-in yet: {}\n{}",
             kept.asked.verification_uri_complete,
@@ -101,6 +104,13 @@ pub fn finish() -> Result<()> {
             bail!(DECLINED)
         }
     }
+}
+
+fn finished(contexts: &mut Contexts, host: &str, signed: DeviceToken) -> Result<()> {
+    keep(contexts, CONTEXT, host, signed)?;
+    contexts.pending.remove(CONTEXT);
+    contexts.current = Some(CONTEXT.to_owned());
+    contexts.save()
 }
 
 fn forget(contexts: &mut Contexts) -> Result<()> {
@@ -147,36 +157,30 @@ fn now() -> i64 {
         .map_or(0, |since| since.as_secs() as i64)
 }
 
-/// Whether context [`CONTEXT`] still signs in to `host`, which puts it in use. One
-/// whose credential was revoked or expired does not, and is replaced.
-fn signed_in(host: &str) -> Result<bool> {
-    let mut contexts = Contexts::load()?;
-    let Some(context) = contexts.contexts.get(CONTEXT).cloned() else {
-        return Ok(false);
+/// Whom context `name` still signs in to `host` as. One whose credential was
+/// revoked or expired does not, and is replaced.
+pub(super) fn signed_in(contexts: &Contexts, name: &str, host: &str) -> Result<Option<String>> {
+    let Some(context) = contexts.contexts.get(name).cloned() else {
+        return Ok(None);
     };
     let Some(owner) = context.owner.as_ref().filter(|_| context.host == host) else {
         bail!(
-            "context {CONTEXT:?} is for {}; give it another name with `crab context rename {CONTEXT} <name>` to sign in to {host}",
+            "context {name:?} is for {}; give it another name with `crab context rename {name} <name>` to sign in to {host}",
             context.host
         );
     };
     let who = owner.name().to_owned();
     match runtime::wait(Client::from(context).auth_status()) {
-        Ok(_) => {}
-        Err(Error::Api { status: 401, .. }) => return Ok(false),
+        Ok(_) => Ok(Some(who)),
+        Err(Error::Api { status: 401, .. }) => Ok(None),
         Err(error) => {
-            return Err(error)
-                .with_context(|| format!("cannot check the sign-in kept as {CONTEXT:?}"));
+            Err(error).with_context(|| format!("cannot check the sign-in kept as {name:?}"))
         }
     }
-    contexts.current = Some(CONTEXT.to_owned());
-    contexts.save()?;
-    eprintln!("already signed in as {who}, as context {CONTEXT}; no new key is needed");
-    Ok(true)
 }
 
 /// This computer's name, without its domain.
-fn computer() -> String {
+pub(super) fn computer() -> String {
     let host = gethostname::gethostname();
     let host = host.to_string_lossy();
     let name = host.split('.').next().unwrap_or_default().trim();
@@ -186,8 +190,13 @@ fn computer() -> String {
     name.chars().take(KEY_NAME).collect()
 }
 
-/// Keep `signed` as context [`CONTEXT`] on `host`, and use it from now on.
-fn keep(host: &str, signed: DeviceToken) -> Result<()> {
+/// Put `signed` in `contexts` as context `name` on `host`.
+pub(super) fn keep(
+    contexts: &mut Contexts,
+    name: &str,
+    host: &str,
+    signed: DeviceToken,
+) -> Result<()> {
     let DeviceToken { token, account } = signed;
     let (id, handle) = match account {
         Some(account) => (account.id, account.handle),
@@ -197,9 +206,8 @@ fn keep(host: &str, signed: DeviceToken) -> Result<()> {
         }
     };
     let who = handle.unwrap_or_else(|| id.clone());
-    let mut contexts = Contexts::load()?;
     contexts.insert(
-        CONTEXT,
+        name,
         Context {
             host: host.to_owned(),
             token: Some(token.clone()),
@@ -207,10 +215,7 @@ fn keep(host: &str, signed: DeviceToken) -> Result<()> {
             owner: Some(Owner::User(who.clone())),
         },
     )?;
-    contexts.pending.remove(CONTEXT);
-    contexts.current = Some(CONTEXT.to_owned());
-    contexts.save()?;
-    eprintln!("signed in as {who} on {host}, as context {CONTEXT}");
+    eprintln!("signed in as {who} on {host}, as context {name}");
     if let Ok(Status::ApiKey { key }) = runtime::wait(Client::new(host).token(&token).auth_status())
     {
         eprintln!("this computer's key is named {:?}", key.label);

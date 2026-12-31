@@ -1,5 +1,6 @@
 pub mod bench;
 pub mod billing;
+pub mod bot;
 pub mod budget;
 pub mod build;
 pub mod call;
