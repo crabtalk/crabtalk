@@ -61,10 +61,12 @@ pub enum RequestStatus {
     Deploying,
     /// Approved service action awaiting an execution outcome.
     Running,
-    /// A service action failed; retry retains its request ID and input.
+    /// A service action failed, and a retry retains its request ID and input;
+    /// or a service of an approved deploy did not go live, and `results` says
+    /// why.
     Failed,
-    /// Paid, the secrets set, the sign-in approved, or the deploy approved
-    /// and run, whether or not it went live.
+    /// Paid, the secrets set, the sign-in approved, or every service of the
+    /// deploy live.
     Completed,
     /// The person declined it.
     Declined,

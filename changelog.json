@@ -16,7 +16,8 @@
       "crab key ask takes its reason with --for in place of --context, which clashed with the flag that picks a context",
       "On CrabTalk, a service's own address and that of a service calling it start with the owner's handle in place of the account's ID. A handle can change, so store and compare account",
       "A GET on a query tool answered 304 is a run that ended unchanged: crab call ls lists it, it counts as one call on CrabTalk, and it uses no CPU, memory or rows",
-      "crabtalk-sdk: Client::export takes the time to export from, and Client::ask_grant takes the permissions to ask for"
+      "A deploy a person approved ends failed when any of its services did not go live, in place of completed, and crab request CODE --wait exits with an error naming each one and why, with JSON output too",
+  "crabtalk-sdk: Client::export takes the time to export from, Client::ask_grant takes the permissions to ask for, and DeployResult::Failed lists the callers a refused deploy breaks"
     ],
     "fixed": [
       "A SQL statement with no parameters takes (), in a service's own database, in caller storage and in crabkit's neon",

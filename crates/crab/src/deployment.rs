@@ -63,7 +63,9 @@ fn report_results(client: &Client, results: &BTreeMap<String, DeployResult>) -> 
     for (name, deployed) in results {
         match deployed {
             DeployResult::Live(deployed) => report(client, name, deployed)?,
-            DeployResult::Failed { failure, explain } => {
+            DeployResult::Failed {
+                failure, explain, ..
+            } => {
                 eprintln!("{name}: {failure} {}", explain.as_deref().unwrap_or(""))
             }
         }
@@ -77,7 +79,9 @@ fn report_results(client: &Client, results: &BTreeMap<String, DeployResult>) -> 
     Ok(())
 }
 
-pub(crate) fn outcome(request: &Request) -> Result<()> {
+/// Fail naming each service `request` did not put live; each one live is
+/// printed unless `json` already holds it.
+pub(crate) fn outcome(request: &Request, json: bool) -> Result<()> {
     if let Some(failure) = &request.failure {
         match &request.explain {
             Some(code) => bail!("the approved deploy failed [{code}]: {failure}"),
@@ -93,13 +97,16 @@ pub(crate) fn outcome(request: &Request) -> Result<()> {
     let mut failed = false;
     for (name, result) in &results {
         match result {
+            DeployResult::Live(_) if json => {}
             DeployResult::Live(deployed) => {
                 println!("{name}  live");
                 for broken in &deployed.breaks {
                     println!("  breaks  {broken}");
                 }
             }
-            DeployResult::Failed { failure, explain } => {
+            DeployResult::Failed {
+                failure, explain, ..
+            } => {
                 failed = true;
                 eprintln!("{name}: {failure} {}", explain.as_deref().unwrap_or(""));
             }

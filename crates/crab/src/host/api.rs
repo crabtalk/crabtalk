@@ -222,6 +222,7 @@ async fn deploy_set(
                     DeployResult::Failed {
                         failure: denied.message,
                         explain: denied.explain.map(str::to_owned),
+                        breaks: Vec::new(),
                     },
                 );
             }
@@ -251,6 +252,7 @@ async fn deploy_set(
                 Err(denied) => DeployResult::Failed {
                     failure: denied.message,
                     explain: denied.explain.map(str::to_owned),
+                    breaks: Vec::new(),
                 },
             };
             results.insert(name, result);

@@ -194,13 +194,12 @@ pub fn run(client: &Client, code: &str, wait: bool, timeout: u64, json: bool) ->
         );
     }
     if request.kind == RequestKind::Deploy
-        && !json
         && matches!(
             request.status,
             RequestStatus::Completed | RequestStatus::Failed
         )
     {
-        return deployment::outcome(&request);
+        return deployment::outcome(&request, json);
     }
     match request.status {
         RequestStatus::Completed => Ok(()),

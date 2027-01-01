@@ -7,7 +7,7 @@ description: Deploy, publish and administer CrabTalk services on Cloud with the 
 
 ## The person approves by link
 
-Share the active link with the person and explain what it deploys, buys or grants, including any price. Nothing has to stay running while the person decides. For a sign-in, end your turn with the link and run the same command again once they say they approved. `crab deploy` prints its link and exits too, and goes live when they approve: follow it with `crab request <code> --wait`, printed under the link, and don't deploy again, which replaces the link they have.
+Share the active link with the person and explain what it deploys, buys or grants, including any price. Nothing has to stay running while the person decides. For a sign-in, end your turn with the link and run the same command again once they say they approved. `crab deploy` prints its link and exits too, and goes live when they approve: follow it with `crab request <code> --wait`, printed under the link, and don't deploy again, which replaces the link they have. It ends `completed` once every service is live. `failed` means at least one is not, and the command exits with an error naming each and why: tell the person, fix it, then deploy again for a new link.
 
 For a Billing, Secrets or key access request that returns a code, run `crab request <code> --wait`. It succeeds on completion and times out after 600 seconds by default. Check the same request if it is still pending. Use `crab request <code> --expire` to end an incorrect request before replacing it. Secrets already saved stay set. Ask before replacing an expired or declined request.
 

@@ -328,6 +328,9 @@ pub enum DeployResult {
     Failed {
         failure: String,
         explain: Option<String>,
+        /// What callers used that it breaks, when that is why it was refused.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        breaks: Vec<berm_api::host::Broken>,
     },
 }
 
