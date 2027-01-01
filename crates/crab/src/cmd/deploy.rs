@@ -81,6 +81,11 @@ impl Deploy {
                 fs::read(&built).with_context(|| format!("cannot read {}", built.display()))?;
             let manifest = Manifest::try_from(bytes.as_slice())
                 .with_context(|| format!("{} is not a valid service image", built.display()))?;
+            if client.owner.is_some() && manifest.logo.is_none() {
+                eprintln!(
+                    "{name} has no logo: draw a square logo.svg beside its crab.toml for the next deploy"
+                );
+            }
             let reference = deployment::send(client, &name, bytes)?;
             let seed = match &service.project.storage.seed {
                 Some(_) if client.owner.is_none() => {

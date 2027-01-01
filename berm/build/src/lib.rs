@@ -15,9 +15,10 @@ use crate::{
     toolchain::Toolchain,
 };
 use anyhow::{Context, Result, bail};
-use berm_abi::{KITS_SECTION, SERVICE_SECTION, SKILLS_SECTION, UI_SECTION};
+use berm_abi::{KITS_SECTION, LOGO_SECTION, SERVICE_SECTION, SKILLS_SECTION, UI_SECTION};
 use berm_api::{
     Database, Image, Kit, Manifest, Migration, ServiceRecord,
+    logo::Picture,
     project::{self, Project},
     skill::Skills,
     ui,
@@ -104,6 +105,11 @@ impl Builder {
             .map(|dir| Skills::read(&dir))
             .transpose()?
             .unwrap_or_default();
+        let named = project.image.as_ref().and_then(|image| image.logo.clone());
+        let picture = match named {
+            Some(_) => None,
+            None => Picture::beside(service.manifest_path.dir())?,
+        };
         let mut record = ServiceRecord {
             public: project.image.as_ref().is_some_and(|image| image.public),
             remix: project.image.as_ref().is_some_and(|image| image.remix),
@@ -121,7 +127,10 @@ impl Builder {
                 }
                 None => String::new(),
             },
-            logo: project.image.as_ref().and_then(|image| image.logo.clone()),
+            logo: match &picture {
+                Some(picture) => Some(picture.logo()?),
+                None => named,
+            },
             skills: skills.index,
             ui: Vec::new(),
             buffer: project.buffer(),
@@ -178,6 +187,10 @@ impl Builder {
         let bytes = match skills.content.is_empty() {
             true => bytes,
             false => Image(&bytes).with_section(SKILLS_SECTION, &skills.content)?,
+        };
+        let bytes = match &picture {
+            Some(picture) => Image(&bytes).with_section(LOGO_SECTION, &picture.bytes)?,
+            None => bytes,
         };
         let ui = pages(
             &project,

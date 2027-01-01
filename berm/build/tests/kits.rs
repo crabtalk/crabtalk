@@ -2,7 +2,7 @@
 //! guest in the service's own build, with a `crab.toml`.
 
 use berm_abi::ABI_VERSION;
-use berm_api::Manifest;
+use berm_api::{Manifest, logo::Picture};
 use std::{fs, path::Path};
 use tempfile::TempDir;
 
@@ -254,6 +254,17 @@ fn builds_keep_the_services_logo_without_inheriting_dependency_logos() {
     assert_eq!(
         manifest.logo.unwrap().as_str(),
         "https://example.com/app.svg"
+    );
+
+    write(root, "app/crab.toml", "[image]\nname = \"fixtures/app\"\n");
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"/>";
+    write(root, "app/logo.svg", svg);
+    let image = fs::read(berm_build::build(&root.join("app"), None).unwrap()).unwrap();
+    let picture = Picture::from_image(&image).unwrap().unwrap();
+    assert_eq!(picture.bytes, svg.as_bytes());
+    assert_eq!(
+        Manifest::try_from(image.as_slice()).unwrap().logo,
+        Some(picture.logo().unwrap())
     );
 }
 

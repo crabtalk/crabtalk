@@ -56,6 +56,10 @@ pub const SKILLS_SECTION: &str = ".berm.skills";
 /// them.
 pub const UI_SECTION: &str = ".berm.ui";
 
+/// The section the build appends for a logo kept beside `crab.toml`: the
+/// picture's bytes.
+pub const LOGO_SECTION: &str = ".berm.logo";
+
 /// Set on a staged length when the bytes are an error message. A length never
 /// reaches this bit on its own.
 pub const ERROR: u64 = 1 << 63;

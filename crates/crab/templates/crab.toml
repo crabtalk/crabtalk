@@ -11,6 +11,8 @@
 # name = "your-account/__NAME__"
 # public = true
 # remix = true
+# Its logo is the square `logo.svg`, `logo.png`, `logo.webp` or `logo.jpg`
+# beside this file.
 
 # Outbound HTTP destinations. Omitted or empty lists allow none.
 # [http]

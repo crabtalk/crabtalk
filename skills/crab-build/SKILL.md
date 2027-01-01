@@ -23,6 +23,16 @@ CrabTalk's own apps are in [crabtalk/apps](https://github.com/crabtalk/apps). Li
 - A client that holds a live connection, such as a chat room or live updates, connects to a socket tool, `#[tool(socket)]`. The host holds each WebSocket and calls the tool once per `Open`, `Message` and `Close` event, as the caller who opened it; the tool answers with `berm_lang::socket::send`, `send_all` and `close`, and keeps what it knows about a connection in storage under the connection's ID. See [WebSockets](https://crabtalk.ai/docs/development/sockets).
 - `http::Request::new(method, url, headers, body).rotating().send()` opts one request into hosted rotating egress. Declare the destination under `[http] fetch`. A local node fetches directly and logs a warning.
 
+## Logo
+
+Draw the logo of every new service and save it as `logo.svg` beside `crab.toml`. The person sees it when they approve the deploy, and on the service's page. `crab build` packs it into the image; `logo.png`, `logo.webp` and `logo.jpg` work too, one file of at most 256 KB.
+
+- Draw one simple shape that says what the service does, in one or two flat colors on a solid background that fills a square `viewBox`, such as `0 0 512 512`. Its corners are rounded where it is shown.
+- Keep the shape in the middle 70% and check that it reads at 32 pixels.
+- Leave out text, gradients, fonts, scripts and links to other files. Never draw another company's logo.
+
+To use a picture hosted elsewhere, set `[image] logo` to its HTTPS address, which takes the place of the file.
+
 ## Tool declarations and titles
 
 Declare metadata beside the function: `#[tool(query, access = "public", catalog = "web.search", budget(cpu = 50_000, memory = 32))]`. A tool without `access` is private: the account running the service calls it, as do its members and keys, and nobody else is told it exists. `access = "public"` takes every signed-in caller, services included, and `anonymous` also takes calls with no sign-in. Who else a tool admits is its own check on `berm_lang::caller()`. Price defaults to free; `price = 2_000` charges $0.002 per call from the built image. Catalog and idempotency default to absent; `idempotency = "24h"` declares a target-owned deduplication window. Give every tool agents call one to three prompts, each what a person asks their agent in their own words, `prompt = "find recent Rust releases"`, at most 120 characters. A prompt names neither the tool, the service nor CrabTalk: the service page copies it with the service's address, its page and CrabTalk's setup link after it. `crab inspect` lists them. See [Prompts](https://crabtalk.ai/docs/development/macros#prompts).

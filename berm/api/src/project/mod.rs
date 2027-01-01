@@ -219,6 +219,8 @@ fn at(dir: &Path, named: Option<&Path>, default: &str) -> Option<PathBuf> {
 #[serde(deny_unknown_fields)]
 pub struct Image {
     pub name: Reference,
+    /// Its logo's address, in place of a [`crate::logo::Picture`] beside
+    /// `crab.toml`.
     #[serde(default)]
     pub logo: Option<Logo>,
     #[serde(default)]

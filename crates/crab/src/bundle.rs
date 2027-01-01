@@ -9,7 +9,9 @@
 
 use crate::runtime;
 use anyhow::{Context, Result, bail};
-use berm_api::{Manifest, ToolSpec, project::Listing, reference::Reference, skill::Skills};
+use berm_api::{
+    Manifest, ToolSpec, logo::Picture, project::Listing, reference::Reference, skill::Skills,
+};
 use serde_json::{Map, Value, json};
 use std::{fs, path::Path};
 
@@ -57,8 +59,9 @@ pub struct Bundle<'a> {
 }
 
 impl<'a> Bundle<'a> {
-    /// The bundle of the image `bytes`, its logo fetched from `[image] logo`.
-    /// A logo that cannot be fetched is left out, and reported as missing.
+    /// The bundle of the image `bytes`, its logo the one the image carries,
+    /// else fetched from `[image] logo`. A logo that cannot be fetched is left
+    /// out, and reported as missing.
     pub fn new(
         reference: &'a Reference,
         manifest: &'a Manifest,
@@ -66,11 +69,14 @@ impl<'a> Bundle<'a> {
         license: Option<License>,
         bytes: &[u8],
     ) -> Result<Self> {
-        let logo = manifest.logo.as_ref().and_then(|url| {
-            fetch(url.as_str())
-                .inspect_err(|e| eprintln!("cannot fetch the logo {url}: {e:#}"))
-                .ok()
-        });
+        let logo = match Picture::from_image(bytes)? {
+            Some(picture) => Some((picture.bytes, picture.kind.extension())),
+            None => manifest.logo.as_ref().and_then(|url| {
+                fetch(url.as_str())
+                    .inspect_err(|e| eprintln!("cannot fetch the logo {url}: {e:#}"))
+                    .ok()
+            }),
+        };
         Ok(Self {
             reference,
             manifest,
@@ -259,7 +265,7 @@ impl<'a> Bundle<'a> {
         let logo = self
             .logo
             .is_none()
-            .then(|| "a logo ([image] logo)".to_owned());
+            .then(|| "a logo (logo.svg beside crab.toml)".to_owned());
         let homepage = self
             .manifest
             .homepage
