@@ -11,6 +11,8 @@ categories = ["wasm", "virtualization"]
 
 [dependencies]
 anyhow.workspace = true
+aws-credential-types.workspace = true
+aws-sigv4.workspace = true
 berm-api.workspace = true
 berm-codegen.workspace = true
 berm-abi.workspace = true

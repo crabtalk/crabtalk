@@ -181,13 +181,21 @@ pub fn call(name: &str, a0: u64, a1: u64) -> u64 {
                 host.result.len() as u64
             })
         }
-        abi::HTTP_FETCH_ALL | abi::HTTP_FETCH_ALL_LITERAL_BODY => {
+        abi::HTTP_FETCH_ALL | abi::HTTP_FETCH_ALL_LITERAL_BODY | abi::HTTP_FETCH_ALL_AWS => {
             let batch = bytes(a0, a1);
-            let Ok(requests) = abi::wire::fields(batch) else {
+            let Ok(fields) = abi::wire::fields(batch) else {
+                no_host(name)
+            };
+            let key = if name == abi::HTTP_FETCH_ALL_AWS {
+                4
+            } else {
+                0
+            };
+            let Some(requests) = fields.get(key..) else {
                 no_host(name)
             };
             let answers: Vec<Vec<u8>> = requests
-                .into_iter()
+                .iter()
                 .map(|request| {
                     let Some(response) = respond(request, false) else {
                         no_host(name)

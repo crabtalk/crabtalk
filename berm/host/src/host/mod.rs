@@ -228,7 +228,8 @@ impl<E: Env> Host<E> {
                 fetch::syscall(host, fetch.clone(), Door::Fetch),
                 fetch::syscall(host, fetch.clone(), Door::Rotating),
                 fetch::syscall(host, fetch.clone(), Door::FetchAll),
-                fetch::syscall(host, fetch, Door::FetchAllLiteralBody),
+                fetch::syscall(host, fetch.clone(), Door::FetchAllLiteralBody),
+                fetch::syscall(host, fetch, Door::FetchAllAws),
             ];
             syscalls.extend(state::syscalls(host));
             syscalls.extend(caller::call::syscalls(host));

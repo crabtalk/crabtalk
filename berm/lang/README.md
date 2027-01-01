@@ -75,6 +75,26 @@ The resulting `.wasm` is the whole artifact: one file, every platform.
 
 Use `http::Request::new(method, url, headers, body).rotating().send()` to request rotating egress. The destination needs `[http] fetch` permission. Hosted availability depends on the deployment. A local node fetches directly and logs a warning.
 
+`http::Aws` signs requests to AWS with Signature Version 4. It names the two secrets that hold the access key, the region and the service's signing name, and the host signs each request as it leaves:
+
+```rust
+const SES: http::Aws = http::Aws {
+    key_id: "AWS_ACCESS_KEY_ID",
+    secret_key: "AWS_SECRET_ACCESS_KEY",
+    region: "us-east-1",
+    service: "ses",
+};
+
+let sent = SES.fetch(
+    "POST",
+    "https://email.us-east-1.amazonaws.com/v2/email/outbound-emails",
+    &[("Content-Type", "application/json")],
+    &body,
+)?;
+```
+
+`Aws::fetch_all` signs and sends a batch. Both secrets must be granted for the request's host. Body bytes are sent literally, and the host sets `Authorization`, `X-Amz-Date` and `X-Amz-Content-Sha256`. Temporary keys add their token as the header `X-Amz-Security-Token: {secret:NAME}`.
+
 ## Runtime secret resources
 
 Declare `secret_resources = true` and the destination under `[http]` to use separately provisioned secret resources. On Cloud, an account owner grants a resource ID to a service for exact hosts. An authenticated call can use a resource owned by its account. Register a granted resource for schedules with `berm_lang::secret::bind(id, host)` in an authenticated write call. Scheduled calls require the binding and an active grant at the exact destination. Use `{secret:ID}` in HTTP headers or bodies; the host substitutes the value only when the grant and HTTP permission allow it. An absent or revoked grant refuses dispatch. Creating or rotating resources does not rebuild the service.

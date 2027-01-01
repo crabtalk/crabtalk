@@ -19,6 +19,7 @@ use std::{
 use wasmtime::Caller;
 
 pub mod after;
+pub mod aws;
 pub(crate) mod call;
 pub mod emit;
 pub mod http;

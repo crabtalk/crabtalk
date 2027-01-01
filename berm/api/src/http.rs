@@ -21,7 +21,8 @@ impl Http {
             abi::HTTP_FETCH
             | abi::HTTP_FETCH_ROTATING
             | abi::HTTP_FETCH_ALL
-            | abi::HTTP_FETCH_ALL_LITERAL_BODY => &self.fetch,
+            | abi::HTTP_FETCH_ALL_LITERAL_BODY
+            | abi::HTTP_FETCH_ALL_AWS => &self.fetch,
             _ => return None,
         };
         if declared.iter().any(|item| item.eq_ignore_ascii_case(host)) {

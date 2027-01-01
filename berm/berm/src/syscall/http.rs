@@ -7,7 +7,11 @@
 //! Resolving a secret and sending the request are the host's, and arrive as
 //! the two closures below.
 
-use crate::{Callsite, Reach, Refused, Syscall, abi, syscall::Abort, wire};
+use crate::{
+    Callsite, Reach, Refused, Syscall, abi,
+    syscall::{Abort, aws::Signer},
+    wire,
+};
 use anyhow::{Result, anyhow, bail};
 use berm_abi::secrets::Id;
 use berm_api::host::Failure;
@@ -16,7 +20,7 @@ use std::{
     future::Future,
     str,
     sync::{Arc, atomic::AtomicU64},
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 use url::{Host, Url};
 
@@ -107,7 +111,8 @@ where
         call: Arc::new(move |at: Callsite, request: Vec<u8>| {
             let (send, secret) = (send.clone(), secret.clone());
             Box::pin(async move {
-                let response = answer(&at, false, rotating, &request, &*send, &*secret).await?;
+                let response =
+                    answer(&at, Kind::Plain, rotating, &request, &*send, &*secret).await?;
                 let mut reply = Vec::new();
                 write(&mut reply, &response);
                 Ok(reply)
@@ -126,7 +131,7 @@ where
     R: Fn(Callsite, String, String) -> Found + Send + Sync + 'static,
     Found: Future<Output = Result<Option<String>>> + Send + 'static,
 {
-    serve_all(abi::HTTP_FETCH_ALL, false, send, secret)
+    serve_all(Batch::Plain, send, secret)
 }
 
 pub fn fetch_all_literal_body<S, Sent, R, Found>(send: S, secret: R) -> Syscall
@@ -136,16 +141,58 @@ where
     R: Fn(Callsite, String, String) -> Found + Send + Sync + 'static,
     Found: Future<Output = Result<Option<String>>> + Send + 'static,
 {
-    serve_all(abi::HTTP_FETCH_ALL_LITERAL_BODY, true, send, secret)
+    serve_all(Batch::LiteralBody, send, secret)
 }
 
-/// Serve a batch under the named fetch import.
-fn serve_all<S, Sent, R, Found>(
-    name: &'static str,
-    literal_body: bool,
-    send: S,
-    secret: R,
-) -> Syscall
+/// Serve `berm.http.fetch_all.aws`: a [`fetch_all_literal_body`] batch, each
+/// request signed for AWS once its headers' secrets are substituted.
+pub fn fetch_all_aws<S, Sent, R, Found>(send: S, secret: R) -> Syscall
+where
+    S: Fn(Callsite, Request) -> Sent + Send + Sync + 'static,
+    Sent: Future<Output = Result<Response>> + Send + 'static,
+    R: Fn(Callsite, String, String) -> Found + Send + Sync + 'static,
+    Found: Future<Output = Result<Option<String>>> + Send + 'static,
+{
+    serve_all(Batch::Aws, send, secret)
+}
+
+/// Which batch call is served.
+#[derive(Clone, Copy)]
+enum Batch {
+    Plain,
+    LiteralBody,
+    Aws,
+}
+
+impl Batch {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Plain => abi::HTTP_FETCH_ALL,
+            Self::LiteralBody => abi::HTTP_FETCH_ALL_LITERAL_BODY,
+            Self::Aws => abi::HTTP_FETCH_ALL_AWS,
+        }
+    }
+}
+
+/// What a request undergoes past its headers' secrets.
+#[derive(Clone, Copy)]
+enum Kind<'a> {
+    /// Its body's secrets are substituted.
+    Plain,
+    LiteralBody,
+    Aws(Key<'a>),
+}
+
+/// An AWS key by its secrets' names, and what it signs for.
+#[derive(Clone, Copy)]
+struct Key<'a> {
+    id: &'a str,
+    secret: &'a str,
+    region: &'a str,
+    service: &'a str,
+}
+
+fn serve_all<S, Sent, R, Found>(batch: Batch, send: S, secret: R) -> Syscall
 where
     S: Fn(Callsite, Request) -> Sent + Send + Sync + 'static,
     Sent: Future<Output = Result<Response>> + Send + 'static,
@@ -154,16 +201,30 @@ where
 {
     let (send, secret) = (Arc::new(send), Arc::new(secret));
     Syscall {
-        name: name.to_owned(),
-        call: Arc::new(move |at: Callsite, batch: Vec<u8>| {
+        name: batch.name().to_owned(),
+        call: Arc::new(move |at: Callsite, sent: Vec<u8>| {
             let (send, secret) = (send.clone(), secret.clone());
             Box::pin(async move {
-                let requests = abi::wire::fields(&batch)?;
-                let answers =
-                    future::join_all(requests.iter().map(|request| {
-                        answer(&at, literal_body, false, request, &*send, &*secret)
-                    }))
-                    .await;
+                let fields = abi::wire::fields(&sent)?;
+                let (kind, requests) = match batch {
+                    Batch::Plain => (Kind::Plain, fields.as_slice()),
+                    Batch::LiteralBody => (Kind::LiteralBody, fields.as_slice()),
+                    Batch::Aws => {
+                        let key = Key {
+                            id: wire::text(&fields, 0, "access key ID")?,
+                            secret: wire::text(&fields, 1, "secret access key")?,
+                            region: wire::text(&fields, 2, "region")?,
+                            service: wire::text(&fields, 3, "AWS service")?,
+                        };
+                        (Kind::Aws(key), &fields[4..])
+                    }
+                };
+                let answers = future::join_all(
+                    requests
+                        .iter()
+                        .map(|request| answer(&at, kind, false, request, &*send, &*secret)),
+                )
+                .await;
                 if let Some(abort) = answers
                     .iter()
                     .find_map(|answer| answer.as_ref().err()?.downcast_ref::<Abort>())
@@ -202,7 +263,7 @@ where
 /// Decode the request and substitute its secrets before dispatch.
 async fn answer<S, Sent, R, Found>(
     at: &Callsite,
-    literal_body: bool,
+    kind: Kind<'_>,
     rotating: bool,
     request: &[u8],
     send: &S,
@@ -234,11 +295,26 @@ where
         }
     }
     request.headers = headers;
-    if !literal_body {
-        match substitute(at, secret, &request.host, &request.body).await? {
+    match kind {
+        Kind::Plain => match substitute(at, secret, &request.host, &request.body).await? {
             Substituted::Untouched => {}
             Substituted::Done(found) => request.body = found,
             Substituted::Unset(name) => return Err(ungranted(at, &name, &request.host)),
+        },
+        Kind::LiteralBody => {}
+        Kind::Aws(key) => {
+            let open = async |name: &str| {
+                granted(at, secret, &request.host, name)
+                    .await?
+                    .ok_or_else(|| ungranted(at, name, &request.host))
+            };
+            let signer = Signer {
+                key_id: open(key.id).await?,
+                secret_key: open(key.secret).await?,
+                region: key.region.to_owned(),
+                service: key.service.to_owned(),
+            };
+            signer.sign(&mut request, SystemTime::now())?;
         }
     }
     send(at.clone(), request).await
@@ -283,35 +359,8 @@ where
             bail!("{SECRET} is opened and never closed");
         };
         let name = str::from_utf8(&after[..end])?;
-        let resource = Id::try_from(name).is_ok();
-        if resource {
-            if !at.deps.secret_resources {
-                return Err(
-                    Refused(format!("{} does not declare secret_resources", at.service)).into(),
-                );
-            }
-        } else {
-            if !at.deps.secrets.iter().any(|declared| declared == name) {
-                return Err(Refused(format!(
-                    "{} does not declare the secret {name:?}",
-                    at.service
-                ))
-                .into());
-            }
-            if !at
-                .deps
-                .secret_hosts(name)
-                .iter()
-                .any(|allowed| allowed == host)
-            {
-                return Err(ungranted(at, name, host));
-            }
-        }
-        let Some(found) = secret(at.clone(), name.to_owned(), host.to_owned()).await? else {
-            if !resource && at.deps.optional(name) {
-                return Ok(Substituted::Unset(name.to_owned()));
-            }
-            return Err(ungranted(at, name, host));
+        let Some(found) = granted(at, secret, host, name).await? else {
+            return Ok(Substituted::Unset(name.to_owned()));
         };
         substituted.extend_from_slice(&rest[..start]);
         substituted.extend_from_slice(found.as_bytes());
@@ -320,6 +369,49 @@ where
     }
     substituted.extend_from_slice(rest);
     Ok(Substituted::Done(substituted))
+}
+
+/// The value of the secret `name` for `host`, `None` when its credential is
+/// optional and unset.
+async fn granted<R, Found>(
+    at: &Callsite,
+    secret: &R,
+    host: &str,
+    name: &str,
+) -> Result<Option<String>>
+where
+    R: Fn(Callsite, String, String) -> Found,
+    Found: Future<Output = Result<Option<String>>>,
+{
+    let resource = Id::try_from(name).is_ok();
+    if resource {
+        if !at.deps.secret_resources {
+            return Err(
+                Refused(format!("{} does not declare secret_resources", at.service)).into(),
+            );
+        }
+    } else {
+        if !at.deps.secrets.iter().any(|declared| declared == name) {
+            return Err(Refused(format!(
+                "{} does not declare the secret {name:?}",
+                at.service
+            ))
+            .into());
+        }
+        if !at
+            .deps
+            .secret_hosts(name)
+            .iter()
+            .any(|allowed| allowed == host)
+        {
+            return Err(ungranted(at, name, host));
+        }
+    }
+    let found = secret(at.clone(), name.to_owned(), host.to_owned()).await?;
+    if found.is_none() && (resource || !at.deps.optional(name)) {
+        return Err(ungranted(at, name, host));
+    }
+    Ok(found)
 }
 
 /// The refusal of a request naming `name`, granted nowhere for `host`.

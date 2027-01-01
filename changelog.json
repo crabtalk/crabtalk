@@ -10,6 +10,7 @@
       "crab site grant and crab site revoke change one service a website may call and keep the rest, and crab site --org works on an organization's websites",
       "A service reads the ID of the account that owns it, and of the one that owns a service calling it, as account; the ID stays the same when a handle changes",
       "A service's logo is a file: draw logo.svg beside crab.toml, or save a logo.png, logo.webp or logo.jpg of at most 256 KB, and crab build packs it into the image; CrabTalk shows it wherever the service is listed, and crab deploy says when there is none",
+      "A service calls AWS: berm_lang::http::Aws names the secrets that hold an access key, a region and an AWS service, and the host signs each request with Signature Version 4, so the service never sees the key",
       "A service saves a secret its own user types with berm_lang::secret::put, for the hosts it names, and deletes it with secret::remove; an argument of type Secret is left out of the input kept of a failed call"
     ],
     "changed": [

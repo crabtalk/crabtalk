@@ -23,6 +23,7 @@ pub(crate) enum Door {
     Rotating,
     FetchAll,
     FetchAllLiteralBody,
+    FetchAllAws,
 }
 
 /// The syscall `door` names, sent through `fetch` with `host`'s secrets, each
@@ -69,5 +70,6 @@ pub(crate) fn syscall<E: Env>(host: &Weak<Inner<E>>, fetch: E::Fetch, door: Door
         Door::Rotating => http::fetch_rotating(send, secret),
         Door::FetchAll => http::fetch_all(send, secret),
         Door::FetchAllLiteralBody => http::fetch_all_literal_body(send, secret),
+        Door::FetchAllAws => http::fetch_all_aws(send, secret),
     }
 }

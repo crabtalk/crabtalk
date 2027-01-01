@@ -193,12 +193,73 @@ pub fn fetch_all_literal_body(
     send_all(sys::HTTP_FETCH_ALL_LITERAL_BODY, requests)
 }
 
+/// An AWS key the host signs requests with, in AWS Signature Version 4.
+///
+/// ```ignore
+/// const SES: http::Aws = http::Aws {
+///     key_id: "AWS_ACCESS_KEY_ID",
+///     secret_key: "AWS_SECRET_ACCESS_KEY",
+///     region: "us-east-1",
+///     service: "ses",
+/// };
+/// let sent = SES.fetch("POST", url, &[("Content-Type", "application/json")], &body)?;
+/// ```
+pub struct Aws<'a> {
+    /// The name or resource ID of the secret holding the access key ID.
+    pub key_id: &'a str,
+    /// The name or resource ID of the secret holding the secret access key.
+    pub secret_key: &'a str,
+    pub region: &'a str,
+    /// The service's signing name, which can differ from its host's: `ses` for
+    /// `email.us-east-1.amazonaws.com`.
+    pub service: &'a str,
+}
+
+impl Aws<'_> {
+    /// Sign and make one request. The host sets `Authorization`, `X-Amz-Date`
+    /// and `X-Amz-Content-Sha256`. Body bytes are sent literally; temporary
+    /// keys add their token as `X-Amz-Security-Token: {secret:NAME}`.
+    pub fn fetch(
+        &self,
+        method: &str,
+        url: &str,
+        headers: &[(&str, &str)],
+        body: &[u8],
+    ) -> Result<Response, CallError> {
+        self.fetch_all(&[Request::new(method, url, headers, body)])?
+            .pop()
+            .ok_or_else(unreadable)?
+    }
+
+    /// [`fetch_all`], each request signed as [`Aws::fetch`] signs it.
+    pub fn fetch_all(
+        &self,
+        requests: &[Request<'_>],
+    ) -> Result<Vec<Result<Response, CallError>>, CallError> {
+        let key = [self.key_id, self.secret_key, self.region, self.service];
+        send_batch(sys::HTTP_FETCH_ALL_AWS, &key, requests)
+    }
+}
+
 fn send_all(
     import: fn(usize, usize) -> u64,
     requests: &[Request<'_>],
 ) -> Result<Vec<Result<Response, CallError>>, CallError> {
+    send_batch(import, &[], requests)
+}
+
+/// Send `requests` framed after the fields `before`.
+fn send_batch(
+    import: fn(usize, usize) -> u64,
+    before: &[&str],
+    requests: &[Request<'_>],
+) -> Result<Vec<Result<Response, CallError>>, CallError> {
     let framed: Vec<Vec<u8>> = requests.iter().map(frame).collect();
-    let fields: Vec<&[u8]> = framed.iter().map(Vec::as_slice).collect();
+    let fields: Vec<&[u8]> = before
+        .iter()
+        .map(|field| field.as_bytes())
+        .chain(framed.iter().map(Vec::as_slice))
+        .collect();
     let reply = host::call(import, &wire::request(&fields))?;
     let answers = wire::fields(&reply).map_err(|_| unreadable())?;
     if answers.len() != requests.len() {

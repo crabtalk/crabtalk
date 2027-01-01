@@ -42,6 +42,8 @@ crabkit = { path = "crates/crabkit", version = "0.2.7" }
 # crates-io
 jsonschema = { version = "0.61", default-features = false }
 anyhow = "1.0"
+aws-credential-types = "1"
+aws-sigv4 = { version = "1.8", default-features = false, features = ["http1", "sign-http"] }
 axum = "0.8"
 http = "1"
 base64 = { version = "0.22", default-features = false, features = ["alloc"] }

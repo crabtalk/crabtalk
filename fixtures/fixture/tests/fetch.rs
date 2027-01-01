@@ -182,3 +182,55 @@ async fn a_stored_grant_cannot_bypass_manifest_destinations() -> Result<()> {
     assert!(host.fetched().is_empty());
     Ok(())
 }
+
+const SIGNED: &str = r#"{"urls":["http://127.0.0.1/token"],"body":"{secret:fixture}","header":"X-Key: {secret:fixture}","aws":true}"#;
+
+#[tokio::test]
+async fn a_request_signed_for_aws_carries_its_signature_and_never_the_key() -> Result<()> {
+    let host = deployed().await?;
+    host.grant("fixture", "fixture", "127.0.0.1", "AKIDEXAMPLE");
+    host.grant("fixture", "spare", "127.0.0.1", "s3cret");
+    let ran = host
+        .call("fixture", "http_batch_probe", SIGNED.as_bytes())
+        .await?;
+    assert!(matches!(ran.result, Output::Done(_)), "{:?}", ran.result);
+    let sent = host.fetched();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].body, b"{secret:fixture}");
+    let signature = sent[0]
+        .headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("authorization"))
+        .map(|(_, value)| value.as_str())
+        .unwrap();
+    assert!(
+        signature.starts_with("AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/"),
+        "{signature}"
+    );
+    assert!(
+        signature.contains("/us-east-1/ses/aws4_request"),
+        "{signature}"
+    );
+    assert!(
+        signature.contains("x-key"),
+        "the service's own headers are signed: {signature}"
+    );
+    assert!(!format!("{:?}", sent[0]).contains("s3cret"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_request_for_aws_without_its_key_sends_nothing() -> Result<()> {
+    let host = deployed().await?;
+    host.grant("fixture", "fixture", "127.0.0.1", "AKIDEXAMPLE");
+    let ran = host
+        .call("fixture", "http_batch_probe", SIGNED.as_bytes())
+        .await?;
+    assert!(
+        matches!(&ran.result, Output::Done(statuses) if statuses == "[0]"),
+        "{:?}",
+        ran.result
+    );
+    assert!(host.fetched().is_empty());
+    Ok(())
+}

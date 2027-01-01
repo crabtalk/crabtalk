@@ -272,6 +272,7 @@ pub fn http_batch_probe(
     header: Option<String>,
     body: Option<String>,
     literal: Option<bool>,
+    aws: Option<bool>,
     fail: Option<bool>,
 ) -> Result<Vec<u16>> {
     let header = header
@@ -290,7 +291,15 @@ pub fn http_batch_probe(
             limit: None,
         })
         .collect();
-    let replies = if literal == Some(true) {
+    let replies = if aws == Some(true) {
+        let key = berm_lang::http::Aws {
+            key_id: "fixture",
+            secret_key: "spare",
+            region: "us-east-1",
+            service: "ses",
+        };
+        key.fetch_all(&requests)?
+    } else if literal == Some(true) {
         berm_lang::http::fetch_all_literal_body(&requests)?
     } else {
         berm_lang::http::fetch_all(&requests)?

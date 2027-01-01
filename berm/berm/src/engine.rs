@@ -38,6 +38,7 @@ const WAITS: &[&str] = &[
     abi::HTTP_FETCH_ROTATING,
     abi::HTTP_FETCH_ALL,
     abi::HTTP_FETCH_ALL_LITERAL_BODY,
+    abi::HTTP_FETCH_ALL_AWS,
 ];
 
 /// How often the engine's epoch advances, and so how often a running guest's

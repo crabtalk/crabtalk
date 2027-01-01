@@ -22,6 +22,7 @@ CrabTalk's own apps are in [crabtalk/apps](https://github.com/crabtalk/apps). Li
 - A setting whoever deploys a copy chooses, such as the keywords a monitor watches, is a var: declared under `[vars]` in `crab.toml` with a `default` and a `description`, read with `berm_lang::var("name")`. A secret is never a var.
 - A client that holds a live connection, such as a chat room or live updates, connects to a socket tool, `#[tool(socket)]`. The host holds each WebSocket and calls the tool once per `Open`, `Message` and `Close` event, as the caller who opened it; the tool answers with `berm_lang::socket::send`, `send_all` and `close`, and keeps what it knows about a connection in storage under the connection's ID. See [WebSockets](https://crabtalk.ai/docs/development/sockets).
 - `http::Request::new(method, url, headers, body).rotating().send()` opts one request into hosted rotating egress. Declare the destination under `[http] fetch`. A local node fetches directly and logs a warning.
+- A request to AWS is signed by the host: `http::Aws { key_id, secret_key, region, service }` names the two secrets that hold the access key, and `.fetch` or `.fetch_all` sends. `service` is the signing name, such as `ses` for `email.us-east-1.amazonaws.com`. Declare both secrets in one credential with the exact AWS hosts. To take AWS events, have them put in an SQS queue and read it from a cron. See [AWS](https://crabtalk.ai/docs/development/aws).
 
 ## Logo
 

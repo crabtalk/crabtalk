@@ -153,6 +153,15 @@ macro_rules! host_calls {
             /// undergo secret substitution. The request and reply framing are unchanged.
             HTTP_FETCH_ALL_LITERAL_BODY = "berm.http.fetch_all.literal_body";
 
+            /// [`HTTP_FETCH_ALL_LITERAL_BODY`] with each request signed by the host
+            /// with AWS Signature Version 4.
+            ///
+            /// Request fields are the names or resource IDs of the secrets holding the
+            /// access key ID and the secret access key, the region and the AWS
+            /// service's signing name, then each request. The signature covers the
+            /// request once its headers' secrets are substituted.
+            HTTP_FETCH_ALL_AWS = "berm.http.fetch_all.aws";
+
             /// Send one text message to WebSocket connections of this service.
             /// `(ptr, len) -> staged length`
             ///
