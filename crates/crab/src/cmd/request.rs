@@ -13,6 +13,9 @@ use std::time::{Duration, Instant};
 /// Seconds Cloud holds each ask of `--wait` while the request is pending.
 const HOLD: u64 = 60;
 
+/// Seconds the terminal waits on a page it opened.
+const OPENED: u64 = 30 * 60;
+
 /// `result`'s value, or `None` once the request a session must approve in the
 /// browser, `E0105`, is approved and done: its page is opened and waited on.
 pub fn approved<T>(client: &Client, result: Result<T, Error>) -> Result<Option<T>> {
@@ -23,9 +26,7 @@ pub fn approved<T>(client: &Client, result: Result<T, Error>) -> Result<Option<T
             ..
         }) if explain == "E0105" => {
             terminal::open(&link.url);
-            let request = runtime::wait(client.request(&link.code, 0))?;
-            let timeout = request.expires_at.saturating_sub(request.created_at) as u64;
-            run(client, &link.code, true, timeout, false)?;
+            run(client, &link.code, true, OPENED, false)?;
             Ok(None)
         }
         other => Ok(Some(other?)),
@@ -66,10 +67,10 @@ pub fn asked(request: &Request, json: bool) -> Result<()> {
     }
     println!("{}", request.url);
     eprintln!(
-        "{}: open the link, or enter {} at {section}, within {} minutes",
+        "{}: open the link, or enter {} at {section}, within {}",
         describe(request),
         request.code,
-        (request.expires_at - request.created_at) / 60
+        format::lasts(request.expires_at - request.created_at)
     );
     eprintln!("then `{wait}`");
     Ok(())

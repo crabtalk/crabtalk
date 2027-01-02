@@ -57,6 +57,14 @@ pub fn date(secs: i64) -> String {
         .map_or_else(|| secs.to_string(), |at| at.format("%Y-%m-%d").to_string())
 }
 
+/// Seconds as whole days from two up, else minutes: `7 days`, `30 minutes`.
+pub fn lasts(secs: i64) -> String {
+    match secs / 86_400 {
+        days @ 2.. => format!("{days} days"),
+        _ => format!("{} minutes", secs / 60),
+    }
+}
+
 /// Epoch milliseconds as `2026-10-18 14:00 UTC`.
 pub fn instant(ms: u64) -> String {
     chrono::DateTime::from_timestamp_millis(ms as i64).map_or_else(
