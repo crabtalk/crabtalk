@@ -4,17 +4,22 @@
 //! Every hosted syscall is recorded with a sha256 of its request as the guest
 //! made it, before a host substitutes anything into it, and the answer it got;
 //! the clock and the random source with what they returned. A replay answers
-//! each from the tape and refuses a request whose digest differs.
+//! each from the tape and refuses a request whose digest differs. The signature
+//! of a signed URL is zeros in both, so no tape holds a URL that works.
 
 use crate::Refused;
 use anyhow::{Context, Result, bail};
+use memchr::memmem;
 use parking_lot::Mutex;
 use sha2::{Digest, Sha256};
-use std::{collections::HashSet, sync::Arc};
+use std::{borrow::Cow, collections::HashSet, sync::Arc};
 
 /// The most bytes of answers one tape holds. Past it the tape stops recording
 /// and is marked incomplete.
 pub const MAX_TAPE: usize = 4 << 20;
+
+/// What a URL signed for AWS holds its signature under.
+const SIGNATURE: &[u8] = b"X-Amz-Signature=";
 
 /// One invocation's answers, in order.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -51,7 +56,7 @@ impl Answer {
     /// What a syscall's reply is recorded as.
     pub(crate) fn of(reply: &Result<Vec<u8>>) -> Self {
         match reply {
-            Ok(bytes) => Answer::Done(bytes.clone()),
+            Ok(bytes) => Answer::Done(unsigned(bytes).into_owned()),
             Err(error)
                 if error
                     .chain()
@@ -214,8 +219,24 @@ impl Playing {
 pub(crate) fn asked(request: &[u8]) -> [u8; 32] {
     match request.is_empty() {
         true => [0; 32],
-        false => Sha256::digest(request).into(),
+        false => Sha256::digest(unsigned(request)).into(),
     }
+}
+
+/// `bytes` at the same length, the signature of every signed URL in it zeros.
+fn unsigned(bytes: &[u8]) -> Cow<'_, [u8]> {
+    let mut bytes = Cow::Borrowed(bytes);
+    let mut from = 0;
+    while let Some(found) = memmem::find(&bytes[from..], SIGNATURE) {
+        from += found + SIGNATURE.len();
+        let signature = bytes[from..]
+            .iter()
+            .take_while(|byte| byte.is_ascii_hexdigit())
+            .count();
+        bytes.to_mut()[from..from + signature].fill(b'0');
+        from += signature;
+    }
+    bytes
 }
 
 /// The tape as bytes: `1` or `0` for complete, then each entry as its

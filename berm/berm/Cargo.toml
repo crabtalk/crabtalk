@@ -21,6 +21,7 @@ futures-util.workspace = true
 getrandom.workspace = true
 hex = { workspace = true, features = ["std"] }
 lru.workspace = true
+memchr.workspace = true
 parking_lot.workspace = true
 rusqlite = { workspace = true, optional = true }
 sha2.workspace = true

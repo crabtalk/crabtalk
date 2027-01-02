@@ -162,6 +162,17 @@ macro_rules! host_calls {
             /// request once its headers' secrets are substituted.
             HTTP_FETCH_ALL_AWS = "berm.http.fetch_all.aws";
 
+            /// Sign a URL with AWS Signature Version 4, so whoever holds it can make
+            /// one kind of request without the key. Nothing is sent.
+            /// `(ptr, len) -> staged length`
+            ///
+            /// Request fields are [`HTTP_FETCH_ALL_AWS`]'s four, the method, the URL,
+            /// the exact bytes of the body as decimal text, empty to leave it unsigned,
+            /// and the seconds the URL works for as decimal text, 1 to 3600. The reply
+            /// is the URL. It holds the access key ID, whose secret the manifest must
+            /// declare with `masked = false`.
+            HTTP_SIGN_URL_AWS = "berm.http.sign_url.aws";
+
             /// Send one text message to WebSocket connections of this service.
             /// `(ptr, len) -> staged length`
             ///

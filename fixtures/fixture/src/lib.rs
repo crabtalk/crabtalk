@@ -16,6 +16,7 @@ use alloc::{
     vec::Vec,
 };
 use berm_lang::{Caller, Result, Schema, event, key, secret::Secret, tool};
+use core::time::Duration;
 
 berm_lang::declare_service!(fixture);
 
@@ -311,6 +312,31 @@ pub fn http_batch_probe(
         .into_iter()
         .map(|reply| reply.map_or(0, |r| r.status))
         .collect())
+}
+
+/// Sign a URL
+///
+/// Signs an upload to `url` for `seconds` with the key whose ID is `key_id`,
+/// stores the address and answers it, or fails once it is stored.
+#[tool(access = "public")]
+pub fn sign_url_probe(
+    url: String,
+    key_id: String,
+    seconds: u64,
+    fail: Option<bool>,
+) -> Result<String> {
+    let key = berm_lang::http::Aws {
+        key_id: &key_id,
+        secret_key: "bucket_key",
+        region: "us-east-1",
+        service: "s3",
+    };
+    let signed = key.sign_url("PUT", &url, Some(5), Duration::from_secs(seconds))?;
+    berm_lang::set("signed", &signed)?;
+    if fail == Some(true) {
+        return Err("failed after signing".into());
+    }
+    Ok(signed)
 }
 
 /// Inspect HTTP replies

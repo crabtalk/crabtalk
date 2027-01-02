@@ -17,6 +17,15 @@ hosts = ["127.0.0.1"]
 optional = true
 secrets = [{ name = "spare" }]
 
+[credentials.bucket]
+title = "Fixture bucket"
+hosts = ["127.0.0.1"]
+optional = true
+secrets = [
+    { name = "bucket_id", label = "Access key ID", masked = false },
+    { name = "bucket_key", label = "Secret access key" },
+]
+
 [credentials.google]
 title = "Fixture Google account"
 hosts = ["fixture.googleapis.com"]

@@ -84,3 +84,70 @@ fn a_temporary_keys_token_is_signed_and_sent_once() {
     assert_eq!(header(&get, "X-Amz-Security-Token"), ["t0ken"]);
     assert!(header(&get, "authorization")[0].contains("x-amz-security-token"));
 }
+
+/// 2013-05-24T00:00:00Z, when S3's own example signs:
+/// https://docs.aws.amazon.com/AmazonS3/latest/API/sigv4-query-string-auth.html
+const S3_AT: Duration = Duration::from_secs(1_369_353_600);
+
+fn bucket() -> Signer {
+    Signer {
+        key_id: "AKIAIOSFODNN7EXAMPLE".into(),
+        secret_key: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY".into(),
+        region: "us-east-1".into(),
+        service: "s3".into(),
+    }
+}
+
+#[test]
+fn a_url_is_signed_as_s3s_example_signs_it() {
+    let signed = bucket()
+        .sign_url(
+            "GET",
+            "https://examplebucket.s3.amazonaws.com/test.txt",
+            None,
+            Duration::from_secs(86_400),
+            SystemTime::UNIX_EPOCH + S3_AT,
+        )
+        .unwrap();
+    assert!(
+        signed.ends_with(
+            "&X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"
+        ),
+        "{signed}"
+    );
+}
+
+#[test]
+fn an_uploads_size_is_signed_and_its_name_encoded() {
+    let signed = bucket()
+        .sign_url(
+            "PUT",
+            "https://examplebucket.s3.amazonaws.com/report (1).pdf",
+            Some(1_234),
+            Duration::from_secs(300),
+            SystemTime::UNIX_EPOCH + S3_AT,
+        )
+        .unwrap();
+    assert!(
+        signed.starts_with("https://examplebucket.s3.amazonaws.com/report%20%281%29.pdf?"),
+        "{signed}"
+    );
+    assert!(
+        signed.ends_with(
+            "&X-Amz-Signature=1b1524f091c14017fdd7b9446efa21164ec7ca556045bb033717560e57e2ab73"
+        ),
+        "{signed}"
+    );
+}
+
+#[test]
+fn a_url_that_sets_its_own_expiry_is_refused() {
+    let refused = bucket().sign_url(
+        "GET",
+        "https://examplebucket.s3.amazonaws.com/test.txt?x-amz-expires=604800",
+        None,
+        Duration::from_secs(300),
+        SystemTime::UNIX_EPOCH + S3_AT,
+    );
+    assert!(refused.is_err());
+}

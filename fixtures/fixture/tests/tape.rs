@@ -161,3 +161,34 @@ async fn a_trapped_call_is_recorded_as_failed_with_its_input_and_tape() -> Resul
     host.host.call_tape("acct/fixture", calls[0].id).await?;
     Ok(())
 }
+
+#[tokio::test]
+async fn a_tape_keeps_no_working_signed_url_and_replays_past_storing_it() -> Result<()> {
+    let host = TestHost::open(0).await?;
+    let image = fixture::image("berm-fixture")?;
+    host.deploy("acct/fixture", &image).await?;
+    host.grant("acct/fixture", "bucket_id", "127.0.0.1", "AKIDEXAMPLE");
+    host.grant("acct/fixture", "bucket_key", "127.0.0.1", "s3cret");
+    let args = format!(r#"{{"url":"{URL}","key_id":"bucket_id","seconds":300,"fail":true}}"#);
+    let (_, output) = host
+        .host
+        .call(
+            "acct/fixture",
+            Some(&caller()),
+            "sign_url_probe",
+            args.clone().into_bytes(),
+            false,
+        )
+        .await?;
+    let (calls, _) = host.host.calls("acct/fixture", page()).await?;
+    let tape = Tape::try_from(&host.host.call_tape("acct/fixture", calls[0].id).await?[..])?;
+    let Answer::Done(url) = &tape.entries[0].answer else {
+        panic!("{:?}", tape.entries[0])
+    };
+    let (_, signature) = std::str::from_utf8(url)?
+        .split_once("X-Amz-Signature=")
+        .unwrap();
+    assert_eq!(signature, "0".repeat(64));
+    assert_eq!(replay(&image, "sign_url_probe", &args, tape).await?, output);
+    Ok(())
+}

@@ -7,6 +7,7 @@
 use crate::{abi, test::Fetched};
 use std::{
     cell::RefCell,
+    format,
     string::{String, ToString},
     vec::Vec,
 };
@@ -206,6 +207,21 @@ pub fn call(name: &str, a0: u64, a1: u64) -> u64 {
             let fields: Vec<&[u8]> = answers.iter().map(Vec::as_slice).collect();
             with(|host| {
                 host.result = abi::wire::request(&fields);
+                host.result.len() as u64
+            })
+        }
+        abi::HTTP_SIGN_URL_AWS => {
+            let Ok(fields) = abi::wire::fields(bytes(a0, a1)) else {
+                no_host(name)
+            };
+            let [_, _, _, _, _, url, _, expires] = fields.as_slice() else {
+                no_host(name)
+            };
+            let text = String::from_utf8_lossy;
+            let joint = if url.contains(&b'?') { '&' } else { '?' };
+            let signed = format!("{}{joint}X-Amz-Expires={}", text(url), text(expires));
+            with(|host| {
+                host.result = signed.into_bytes();
                 host.result.len() as u64
             })
         }

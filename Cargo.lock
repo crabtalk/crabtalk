@@ -392,6 +392,7 @@ dependencies = [
  "getrandom 0.4.3",
  "hex",
  "lru",
+ "memchr",
  "parking_lot",
  "serde_json",
  "sha2 0.11.0",

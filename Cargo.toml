@@ -40,6 +40,7 @@ berm-kit = { path = "fixtures/kit" }
 crabkit = { path = "crates/crabkit", version = "0.2.7" }
 
 # crates-io
+memchr = "2"
 jsonschema = { version = "0.61", default-features = false }
 anyhow = "1.0"
 aws-credential-types = "1"

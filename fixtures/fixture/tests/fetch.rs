@@ -234,3 +234,49 @@ async fn a_request_for_aws_without_its_key_sends_nothing() -> Result<()> {
     assert!(host.fetched().is_empty());
     Ok(())
 }
+
+/// A deployment whose bucket key is granted, and what `sign_url_probe` answers.
+async fn signed(url: &str, key_id: &str, seconds: u64) -> Result<Output> {
+    let host = deployed().await?;
+    host.grant("fixture", "bucket_id", "127.0.0.1", "AKIDEXAMPLE");
+    host.grant("fixture", "bucket_key", "127.0.0.1", "s3cret");
+    let args = format!(r#"{{"url":"{url}","key_id":"{key_id}","seconds":{seconds}}}"#);
+    let ran = host
+        .call("fixture", "sign_url_probe", args.as_bytes())
+        .await?;
+    assert!(host.fetched().is_empty(), "signing sends nothing");
+    Ok(ran.result)
+}
+
+#[tokio::test]
+async fn a_signed_url_carries_its_signature_and_never_the_key() -> Result<()> {
+    let Output::Done(url) = signed(URL, "bucket_id", 300).await? else {
+        panic!("the URL is signed");
+    };
+    assert!(url.contains("X-Amz-Credential=AKIDEXAMPLE%2F"), "{url}");
+    assert!(url.contains("X-Amz-Expires=300&"), "{url}");
+    assert!(
+        url.contains("X-Amz-SignedHeaders=content-length%3Bhost"),
+        "{url}"
+    );
+    assert!(!url.contains("s3cret"), "{url}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_masked_secret_is_never_shown_in_a_signed_url() -> Result<()> {
+    let Output::Failed(failure) = signed(URL, "bucket_key", 300).await? else {
+        panic!("a masked key ID is refused");
+    };
+    assert!(!failure.contains("s3cret"), "{failure}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_url_is_signed_for_an_hour_at_most_and_a_declared_host_alone() -> Result<()> {
+    for (url, seconds) in [(URL, 0), (URL, 3_601), ("http://evil.test/token", 300)] {
+        let ran = signed(url, "bucket_id", seconds).await?;
+        assert!(matches!(ran, Output::Failed(_)), "{ran:?}");
+    }
+    Ok(())
+}

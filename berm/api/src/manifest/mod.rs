@@ -414,12 +414,7 @@ impl Deps {
         if !self.secrets.iter().any(|name| name == secret) {
             return Err(format!("the manifest does not declare secret {secret}"));
         }
-        let Some(declared) = self
-            .credentials
-            .values()
-            .flat_map(|credential| &credential.secrets)
-            .find(|declared| declared.name == secret)
-        else {
+        let Some(declared) = self.declared(secret) else {
             return Ok(());
         };
         let Some(pattern) = &declared.pattern else {
@@ -437,6 +432,19 @@ impl Deps {
                 Err(format!("{label} does not match {pattern}"))
             }
         }
+    }
+
+    fn declared(&self, secret: &str) -> Option<&CredentialSecret> {
+        self.credentials
+            .values()
+            .flat_map(|credential| &credential.secrets)
+            .find(|declared| declared.name == secret)
+    }
+
+    /// Whether `secret` is declared with `masked = false`.
+    pub fn unmasked(&self, secret: &str) -> bool {
+        self.declared(secret)
+            .is_some_and(|declared| !declared.masked)
     }
 
     /// The id of the credential `secret` is in, when it is in one.

@@ -95,6 +95,15 @@ let sent = SES.fetch(
 
 `Aws::fetch_all` signs and sends a batch. Both secrets must be granted for the request's host. Body bytes are sent literally, and the host sets `Authorization`, `X-Amz-Date` and `X-Amz-Content-Sha256`. Temporary keys add their token as the header `X-Amz-Security-Token: {secret:NAME}`.
 
+`Aws::sign_url` answers a URL that a browser or an app uses itself, so a file in an S3 or R2 bucket never passes through the service:
+
+```rust
+let upload = BUCKET.sign_url("PUT", &file, Some(size), Duration::from_secs(300))?;
+let read = BUCKET.sign_url("GET", &file, None, Duration::from_secs(300))?;
+```
+
+A URL works for at most an hour and cannot be cancelled. An upload with a size takes exactly that many bytes. The URL shows the access key ID, so its secret is declared with `masked = false`; a runtime secret's ID is refused there. Temporary keys are not supported.
+
 ## Runtime secret resources
 
 Declare `secret_resources = true` and the destination under `[http]` to use separately provisioned secret resources. On Cloud, an account owner grants a resource ID to a service for exact hosts. An authenticated call can use a resource owned by its account. Register a granted resource for schedules with `berm_lang::secret::bind(id, host)` in an authenticated write call. Scheduled calls require the binding and an active grant at the exact destination. Use `{secret:ID}` in HTTP headers or bodies; the host substitutes the value only when the grant and HTTP permission allow it. An absent or revoked grant refuses dispatch. Creating or rotating resources does not rebuild the service.

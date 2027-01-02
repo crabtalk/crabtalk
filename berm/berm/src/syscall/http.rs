@@ -26,6 +26,8 @@ use url::{Host, Url};
 
 /// What opens a secret's name in a header value.
 const SECRET: &str = "{secret:";
+/// The most seconds a signed URL works for.
+const MAX_EXPIRY: u64 = 3_600;
 
 /// One request, as the host is handed it: allowed by the manifest, and every
 /// secret already substituted.
@@ -156,6 +158,62 @@ where
     serve_all(Batch::Aws, send, secret)
 }
 
+/// Serve `berm.http.sign_url.aws`: a URL on a host the manifest declares under
+/// `[http] fetch`, signed with the key `secret` grants for that host.
+pub fn sign_url_aws<R, Found>(secret: R) -> Syscall
+where
+    R: Fn(Callsite, String, String) -> Found + Send + Sync + 'static,
+    Found: Future<Output = Result<Option<String>>> + Send + 'static,
+{
+    let secret = Arc::new(secret);
+    Syscall {
+        name: abi::HTTP_SIGN_URL_AWS.to_owned(),
+        call: Arc::new(move |at: Callsite, asked: Vec<u8>| {
+            let secret = secret.clone();
+            Box::pin(async move {
+                let fields = abi::wire::fields(&asked)?;
+                let key = Key::read(&fields)?;
+                let method = wire::text(&fields, 4, "method")?;
+                let to = Destination::read(&at, wire::text(&fields, 5, "url")?)?;
+                let size = match wire::text(&fields, 6, "size")? {
+                    "" => None,
+                    bytes => Some(
+                        bytes
+                            .parse()
+                            .map_err(|_| anyhow!("size {bytes:?} is not a count of bytes"))?,
+                    ),
+                };
+                let seconds = wire::text(&fields, 7, "expiry")?;
+                let expires = seconds
+                    .parse()
+                    .ok()
+                    .filter(|seconds| (1..=MAX_EXPIRY).contains(seconds))
+                    .ok_or_else(|| {
+                        Refused(format!(
+                            "a signed URL works for 1 to {MAX_EXPIRY} seconds, not {seconds}"
+                        ))
+                    })?;
+                if !at.deps.unmasked(key.id) {
+                    return Err(Refused(format!(
+                        "a signed URL shows its access key ID, and {} does not declare {:?} with masked = false",
+                        at.service, key.id
+                    ))
+                    .into());
+                }
+                let signer = key.signer(&at, &*secret, &to.host).await?;
+                let url = signer.sign_url(
+                    method,
+                    &to.url,
+                    size,
+                    Duration::from_secs(expires),
+                    SystemTime::now(),
+                )?;
+                Ok(url.into_bytes())
+            })
+        }),
+    }
+}
+
 /// Which batch call is served.
 #[derive(Clone, Copy)]
 enum Batch {
@@ -192,6 +250,37 @@ struct Key<'a> {
     service: &'a str,
 }
 
+impl<'a> Key<'a> {
+    /// A request's first four fields.
+    fn read(fields: &[&'a [u8]]) -> Result<Self> {
+        Ok(Self {
+            id: wire::text(fields, 0, "access key ID")?,
+            secret: wire::text(fields, 1, "secret access key")?,
+            region: wire::text(fields, 2, "region")?,
+            service: wire::text(fields, 3, "AWS service")?,
+        })
+    }
+
+    /// The key itself, as `secret` grants it for `host`.
+    async fn signer<R, Found>(&self, at: &Callsite, secret: &R, host: &str) -> Result<Signer>
+    where
+        R: Fn(Callsite, String, String) -> Found,
+        Found: Future<Output = Result<Option<String>>>,
+    {
+        let open = async |name: &str| {
+            granted(at, secret, host, name)
+                .await?
+                .ok_or_else(|| ungranted(at, name, host))
+        };
+        Ok(Signer {
+            key_id: open(self.id).await?,
+            secret_key: open(self.secret).await?,
+            region: self.region.to_owned(),
+            service: self.service.to_owned(),
+        })
+    }
+}
+
 fn serve_all<S, Sent, R, Found>(batch: Batch, send: S, secret: R) -> Syscall
 where
     S: Fn(Callsite, Request) -> Sent + Send + Sync + 'static,
@@ -209,15 +298,7 @@ where
                 let (kind, requests) = match batch {
                     Batch::Plain => (Kind::Plain, fields.as_slice()),
                     Batch::LiteralBody => (Kind::LiteralBody, fields.as_slice()),
-                    Batch::Aws => {
-                        let key = Key {
-                            id: wire::text(&fields, 0, "access key ID")?,
-                            secret: wire::text(&fields, 1, "secret access key")?,
-                            region: wire::text(&fields, 2, "region")?,
-                            service: wire::text(&fields, 3, "AWS service")?,
-                        };
-                        (Kind::Aws(key), &fields[4..])
-                    }
+                    Batch::Aws => (Kind::Aws(Key::read(&fields)?), &fields[4..]),
                 };
                 let answers = future::join_all(
                     requests
@@ -303,17 +384,7 @@ where
         },
         Kind::LiteralBody => {}
         Kind::Aws(key) => {
-            let open = async |name: &str| {
-                granted(at, secret, &request.host, name)
-                    .await?
-                    .ok_or_else(|| ungranted(at, name, &request.host))
-            };
-            let signer = Signer {
-                key_id: open(key.id).await?,
-                secret_key: open(key.secret).await?,
-                region: key.region.to_owned(),
-                service: key.service.to_owned(),
-            };
+            let signer = key.signer(at, secret, &request.host).await?;
             signer.sign(&mut request, SystemTime::now())?;
         }
     }
@@ -431,7 +502,40 @@ fn headers(headers: &[(String, String)]) -> usize {
         .sum()
 }
 
-/// Decode a fetch request and check the destination against `[http] fetch`.
+/// A URL on a host the manifest declares under `[http] fetch`.
+struct Destination {
+    url: String,
+    host: String,
+    reach: Reach,
+}
+
+impl Destination {
+    fn read(at: &Callsite, url: &str) -> Result<Self> {
+        let parsed = Url::parse(url)
+            .ok()
+            .filter(|url| matches!(url.scheme(), "http" | "https"));
+        let Some((url, host)) = parsed.and_then(|parsed| {
+            let host = match parsed.host()? {
+                Host::Domain(domain) => domain.to_owned(),
+                Host::Ipv4(ip) => ip.to_string(),
+                Host::Ipv6(ip) => ip.to_string(),
+            };
+            Some((String::from(parsed), host))
+        }) else {
+            bail!("{url} is not an http or https URL with a host");
+        };
+        let reach = at.deps.http.reach(abi::HTTP_FETCH, &host).ok_or_else(|| {
+            Refused(format!(
+                "{} does not declare {host} in [http] for {}",
+                at.service,
+                abi::HTTP_FETCH
+            ))
+        })?;
+        Ok(Self { url, host, reach })
+    }
+}
+
+/// Decode a fetch request and check its destination.
 fn read(at: &Callsite, request: &[u8], rotating: bool) -> Result<Request> {
     let fields = abi::wire::fields(request)?;
     let method = wire::text(&fields, 0, "method")?.to_owned();
@@ -464,26 +568,7 @@ fn read(at: &Callsite, request: &[u8], rotating: bool) -> Result<Request> {
             str::from_utf8(pair[1])?.to_owned(),
         ));
     }
-    let parsed = Url::parse(url)
-        .ok()
-        .filter(|url| matches!(url.scheme(), "http" | "https"));
-    let Some((url, host)) = parsed.and_then(|parsed| {
-        let host = match parsed.host()? {
-            Host::Domain(domain) => domain.to_owned(),
-            Host::Ipv4(ip) => ip.to_string(),
-            Host::Ipv6(ip) => ip.to_string(),
-        };
-        Some((String::from(parsed), host))
-    }) else {
-        bail!("{url} is not an http or https URL with a host");
-    };
-    let reach = at.deps.http.reach(abi::HTTP_FETCH, &host).ok_or_else(|| {
-        Refused(format!(
-            "{} does not declare {host} in [http] for {}",
-            at.service,
-            abi::HTTP_FETCH
-        ))
-    })?;
+    let Destination { url, host, reach } = Destination::read(at, url)?;
     Ok(Request {
         service: at.service.to_string(),
         chain: at.chain,
