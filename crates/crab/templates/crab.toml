@@ -1,7 +1,5 @@
 # Left out of a batch `crab deploy`; deploy it by its directory or `-p`.
 # deploy = false
-# Secrets it names in `{secret:NAME}`.
-# secrets = ["API_KEY"]
 # The most bytes a call's arguments, and a tool's result, may hold.
 # buffer = 16384
 
@@ -17,6 +15,12 @@
 # Outbound HTTP destinations. Omitted or empty lists allow none.
 # [http]
 # fetch = ["example.com"]
+
+# Secrets it names in `{secret:NAME}`, and the hosts they are sent to.
+# [credentials.example]
+# title = "Example API key"
+# hosts = ["api.example.com"]
+# secrets = [{ name = "API_KEY", label = "API key" }]
 
 # Settings read through `berm_lang::var`; an empty one is for a remix to set.
 # [vars]
